@@ -11,6 +11,7 @@ A Spring Boot task management application developed as part of a series of labor
 | 3 | Custom Annotations and Spring MVC Extensions | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
 | 4 | Aspect-Oriented Programming (AOP) | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
 | 5 | Asynchronous Processing | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
+| 6 | Quartz Scheduler | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -687,6 +688,171 @@ Run all tests:
 | Timeout handling | [5.png](screenshots/lab-05/5.png) |
 | Async void exception handling | [6.png](screenshots/lab-05/6.png) |
 | Executor overload and HTTP 503 | [7.png](screenshots/lab-05/7.png) |
+
+
+---
+
+## Lab 6 — Quartz Scheduler
+
+The sixth laboratory assignment introduces persistent job scheduling using Quartz Scheduler, Spring Boot, PostgreSQL, and Liquibase.
+
+The application automatically executes two maintenance operations: recording reminders for incomplete tasks and generating daily task statistics.
+
+### Implemented Functionality
+
+Two Quartz jobs and three Cron triggers were implemented.
+
+| Job | Trigger | Schedule | Description |
+|-----|---------|----------|-------------|
+| `TaskReminderJob` | `morning-reminders` | 09:00 daily | Records reminders for up to 10 incomplete tasks |
+| `TaskReminderJob` | `evening-reminders` | 18:00 daily | Records reminders for up to 30 incomplete tasks |
+| `TaskSummaryJob` | `nightly-summary` | 23:00 daily | Generates daily task statistics |
+
+All schedules use the `Europe/Kyiv` time zone.
+
+### 1. Quartz Configuration
+
+`QuartzConfig` defines two `JobDetail` beans and three `Trigger` beans.
+
+Each job has a unique name and group. Both reminder triggers reference the same `JobDetail`, demonstrating multiple schedules for a single job.
+
+The jobs are connected to their triggers through `JobKey`.
+
+Cron expressions define the execution schedule, and each trigger explicitly configures its time zone and misfire policy.
+
+Missed Cron executions are skipped using `withMisfireHandlingInstructionDoNothing()`.
+
+### 2. Job Parameters
+
+`JobDataMap` is used to pass parameters to jobs.
+
+`TaskReminderJob` defines default parameters:
+
+- `limit = 20`
+- `source = scheduled`
+
+Individual triggers override these values:
+
+- Morning: `limit = 10`, `source = morning`
+- Evening: `limit = 30`, `source = evening`
+
+The jobs read the merged parameters using `JobExecutionContext.getMergedJobDataMap()`.
+
+Missing or invalid parameters cause an explicit exception.
+
+### 3. Business Logic
+
+Both Quartz jobs delegate business logic to `TaskScheduleService`.
+
+**Task reminders**
+
+The service queries incomplete tasks and records reminders in the `task_reminder_events` table.
+
+Each task can have only one reminder record per day.
+
+**Daily summary**
+
+The service calculates the total and completed task counts and stores the result in `task_daily_summaries`.
+
+Only one summary can be created per day.
+
+The operations use `JdbcTemplate` and Spring transactions.
+
+### 4. Idempotency and Error Handling
+
+Database primary keys and PostgreSQL `ON CONFLICT DO NOTHING` prevent duplicate records.
+
+Running the same operation multiple times for the same date does not create additional records.
+
+Both jobs use `@DisallowConcurrentExecution` to prevent overlapping executions of the same `JobDetail`.
+
+Execution errors are logged and wrapped in `JobExecutionException`.
+
+The configured failure strategy does not request immediate retries. The next execution follows the existing schedule.
+
+### 5. Persistent Scheduling
+
+Quartz uses a JDBC JobStore backed by PostgreSQL.
+
+Liquibase manages the creation of the Quartz `QRTZ_*` tables and the application-specific tables:
+
+- `task_reminder_events`
+- `task_daily_summaries`
+
+Spring Boot is configured with:
+
+- `spring.quartz.job-store-type: jdbc`
+- `spring.quartz.jdbc.initialize-schema: never`
+- `spring.quartz.overwrite-existing-jobs: false`
+
+Scheduled jobs and triggers remain stored in PostgreSQL after the application restarts.
+
+### 6. REST API for Manual Execution
+
+Additional endpoints allow Quartz jobs to be triggered and inspected without waiting for their scheduled execution time.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/tasks/quartz/status` | Lists jobs, triggers, and record counts |
+| POST | `/api/tasks/quartz/run/reminders?limit=10` | Manually triggers the reminder job |
+| POST | `/api/tasks/quartz/run/summary` | Manually triggers the daily summary job |
+
+POST requests require administrator authorization.
+
+Manual execution is performed through `Scheduler.triggerJob()`.
+
+HTTP 202 Accepted confirms that the execution request was submitted to Quartz. Actual execution results can be inspected through application logs and PostgreSQL.
+
+### 7. Testing
+
+JUnit 5, Mockito, Quartz, and Testcontainers are used to test the scheduling functionality.
+
+| Test Class | Tests | Purpose |
+|------------|------:|---------|
+| `QuartzConfigTest` | 5 | Job identities, triggers, parameters, time zones, and misfire policies |
+| `QuartzJobTest` | 4 | Parameter validation, service delegation, and failure handling |
+| `QuartzNonConcurrentTest` | 1 | Prevention of overlapping job executions |
+| `TaskScheduleIntegrationTest` | 3 | PostgreSQL schema and idempotency |
+| **New tests** | **13** | |
+
+The integration tests use PostgreSQL in Testcontainers and require a working Docker environment.
+
+Run the complete test suite:
+
+```bash
+mvn clean verify
+```
+
+The complete project contains 59 tests, including the 13 tests introduced in Lab 6.
+
+### 8. Verification
+
+The implementation was manually verified using Postman, DBeaver, and application logs.
+
+The verification demonstrates:
+
+- Registration of two jobs and three Cron triggers.
+- Manual execution of both jobs.
+- Reminder records stored in PostgreSQL.
+- Prevention of duplicate reminder records.
+- Daily summary creation and idempotency.
+- Persistent Cron expressions and time zones in Quartz tables.
+- Recovery of scheduled jobs after restarting Spring Boot.
+
+### Screenshots
+
+| Evidence | Screenshot |
+|----------|------------|
+| Maven build and test results | [1.png](screenshots/lab-06/1.png) |
+| Registered Quartz jobs and triggers | [2.png](screenshots/lab-06/2.png) |
+| Manual reminder job execution | [3.png](screenshots/lab-06/3.png) |
+| Reminder records in PostgreSQL | [4.png](screenshots/lab-06/4.png) |
+| Reminder idempotency verification | [5.png](screenshots/lab-06/5.png) |
+| Manual summary job execution | [6.png](screenshots/lab-06/6.png) |
+| Summary execution and duplicate prevention | [7.png](screenshots/lab-06/7.png) |
+| Persistent Quartz Cron triggers in PostgreSQL | [8.png](screenshots/lab-06/8.png) |
+| Scheduler recovery after application restart | [9.png](screenshots/lab-06/9.png) |
+
 
 
 
