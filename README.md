@@ -12,6 +12,7 @@ A Spring Boot task management application developed as part of a series of labor
 | 4 | Aspect-Oriented Programming (AOP) | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
 | 5 | Asynchronous Processing | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
 | 6 | Quartz Scheduler | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
+| 7 | Multi-module Maven and Microservices | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -105,7 +106,7 @@ Make sure that the PostgreSQL credentials in `application.yml` match those confi
 Start the application:
 
 ```bash
-mvn spring-boot:run
+mvn -pl task-service spring-boot:run
 ```
 
 Open [http://localhost:8080](http://localhost:8080).
@@ -854,6 +855,138 @@ The verification demonstrates:
 | Scheduler recovery after application restart | [9.png](screenshots/lab-06/9.png) |
 
 
+## Lab 7 — Multi-module Maven and Microservices
+
+### Overview
+
+The seventh laboratory assignment focuses on refactoring a monolithic Spring Boot application into two independently executable services within a single multi-module Maven project.
+
+The main objective is to provide independent builds, configurations, tests, and deployment capabilities while preserving the existing business functionality.
+
+### 1. Project Structure
+
+The application is organized into two Maven modules:
+
+| Module | Responsibility | Port |
+|---|---|---|
+| `task-service` | Task CRUD, REST API, Spring Security, AOP, asynchronous operations, and web UI | 8080 |
+| `scheduler-service` | Quartz scheduling, task reminders, daily summaries, and manual job execution | 8082 |
+
+Each module contains its own Spring Boot main class, `application.yml`, tests, `pom.xml`, and Dockerfile.
+
+### 2. Parent and Child POM Files
+
+The root `pom.xml` uses `packaging=pom` and declares both modules through the `<modules>` section.
+
+It serves as the parent POM and manages dependencies shared by both services.
+
+Each child POM:
+
+- References the parent POM through `<parent>`.
+- Declares module-specific dependencies.
+- Configures the Spring Boot Maven Plugin.
+- Produces its own executable JAR.
+
+Both modules can be built independently or together using Maven Reactor.
+
+### 3. Independent Spring Boot Applications
+
+Each module has a separate `@SpringBootApplication` entry point and its own Spring Application Context.
+
+The Task Service runs on port 8080, while the Scheduler Service runs on port 8082.
+
+The services have independent lifecycles and can be started, stopped, and restarted separately.
+
+Neither Maven module declares a dependency on the other.
+
+### 4. Database and Liquibase
+
+Both services connect independently to the existing PostgreSQL database.
+
+Task Service manages the main `tasks` table.
+
+Scheduler Service uses the task data and maintains its own scheduling tables, including `task_reminder_events`, `task_daily_summaries`, and Quartz `QRTZ_*` tables.
+
+Liquibase migrations are separated between the modules.
+
+For this laboratory, both services share the same PostgreSQL database. Database-level isolation and inter-service HTTP communication are outside the scope of this assignment.
+
+### 5. Build and Testing
+
+Build and verify all modules from the project root:
+
+`mvn clean verify`
+
+Verify each module independently:
+
+- `mvn -pl task-service verify`
+- `mvn -pl scheduler-service verify`
+
+Check that neither module depends on the other:
+
+- `mvn -pl task-service dependency:tree -Dincludes=com.example:scheduler-service`
+- `mvn -pl scheduler-service dependency:tree -Dincludes=com.example:task-service`
+
+The Maven Reactor build completes successfully for the parent project and both services.
+
+### 6. Running the Services
+
+Start PostgreSQL and Keycloak before running the applications.
+
+**Task Service:**
+
+`mvn -pl task-service spring-boot:run`
+
+**Scheduler Service:**
+
+`mvn -pl scheduler-service spring-boot:run`
+
+Configure the required database and Keycloak environment variables before startup.
+
+Available endpoints:
+
+| Service | Endpoint | Description |
+|---|---|---|
+| Task Service | `http://localhost:8080/` | Task Manager web interface |
+| Scheduler Service | `http://localhost:8082/api/tasks/quartz/status` | Quartz jobs and trigger status |
+| Scheduler Service | `POST /api/tasks/quartz/run/reminders?limit=10` | Manually trigger reminders |
+| Scheduler Service | `POST /api/tasks/quartz/run/summary` | Manually trigger daily summary |
+
+Manual Quartz execution requires an administrator Bearer token.
+
+### 7. Docker Support
+
+Each service has a separate Dockerfile based on Java 17.
+
+After packaging the modules, build their Docker images using:
+
+- `docker build -t task-service:lab07 ./task-service`
+- `docker build -t scheduler-service:lab07 ./scheduler-service`
+
+Both Docker images were successfully built.
+
+The applications were tested running directly on macOS, while PostgreSQL and Keycloak were provided through Docker. Running the application services inside Docker containers remains optional for this assignment.
+
+### 8. Verification Screenshots
+
+| # | Evidence | Screenshot |
+|---|---|---|
+| 1 | Multi-module project structure | [1.png](screenshots/lab-07/1.png) |
+| 2 | Root POM configuration and modules | [2.png](screenshots/lab-07/2.png) |
+| 3 | Child POM inheritance and dependencies | [3.png](screenshots/lab-07/3.png) |
+| 4 | Successful Maven Reactor build | [4.png](screenshots/lab-07/4.png) |
+| 5 | Dependency independence verification | [5.png](screenshots/lab-07/5.png) |
+| 6 | Separate main classes and application configurations | [6.png](screenshots/lab-07/6.png) |
+| 7 | Both Spring Boot services running independently | [7.png](screenshots/lab-07/7.png) |
+| 8 | Successfully built Docker images | [8.png](screenshots/lab-07/8.png) |
+
+### Result
+
+The original Task Manager was successfully divided into two independently executable Spring Boot services.
+
+The project supports a unified Maven build, independent service execution, separate configurations, persistent Quartz scheduling, and individual Docker image creation.
+
+
 
 
 ## Notes
@@ -865,6 +998,8 @@ This application is intended for educational use and local development.
 - Browser-based sessions require appropriate CSRF protection in production.
 - Development credentials should not be used in a production environment.
 - Maven build outputs and generated reports are excluded from Git and can be regenerated locally.
+
+
 
 
 

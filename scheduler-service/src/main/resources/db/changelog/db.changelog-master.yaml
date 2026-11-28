@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: org/quartz/impl/jdbcjobstore/liquibase.quartz.init.xml
+      relativeToChangelogFile: false
+  - include:
+      file: db/changelog/db.changelog-lab06.yaml
+      relativeToChangelogFile: false
