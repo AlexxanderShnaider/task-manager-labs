@@ -5,6 +5,16 @@ spring:
   application:
     name: task-service
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:taskapp}
+    password: ${RABBITMQ_PASSWORD:taskapp}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/app_db}
     username: ${DB_USERNAME:postgres}

@@ -28,7 +28,7 @@ public class SchedulerSecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/tasks/quartz/status").permitAll()
+                    "/api/tasks/quartz/status", "/api/tasks/events").permitAll()
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/tasks/quartz/run/**").hasAuthority("ROLE_ADMIN")

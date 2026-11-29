@@ -1,4 +1,7 @@
 databaseChangeLog:
+  - include:
+      file: db/changelog/db.changelog-lab08.yaml
+      relativeToChangelogFile: false
   - changeSet:
       id: 001-create-tasks-table
       author: oleksandr

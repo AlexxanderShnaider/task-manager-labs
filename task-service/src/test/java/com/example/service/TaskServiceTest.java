@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.example.dto.TaskDto;
 import com.example.entity.Task;
 import com.example.mapper.TaskMapper;
+import com.example.messaging.TaskEventOutbox;
 import com.example.repository.TaskRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,9 @@ class TaskServiceTest {
 
     @Mock
     private TaskMapper taskMapper;
+
+    @Mock
+    private TaskEventOutbox eventOutbox;
 
     @InjectMocks
     private TaskService taskService;
@@ -135,6 +139,7 @@ class TaskServiceTest {
         verify(taskMapper).toEntity(inputDto);
         verify(taskRepository).save(captor.capture());
         verify(taskMapper).toDto(savedTask);
+        verify(eventOutbox).record("TASK_CREATED", savedTask);
 
         Task capturedTask = captor.getValue();
 
@@ -176,6 +181,7 @@ class TaskServiceTest {
         verify(taskRepository).findById(id);
         verify(taskRepository).save(captor.capture());
         verify(taskMapper).toDto(existingTask);
+        verify(eventOutbox).record("TASK_UPDATED", existingTask);
 
         Task updatedTask = captor.getValue();
 
@@ -214,6 +220,7 @@ class TaskServiceTest {
         taskService.deleteTask(id);
 
         verify(taskRepository).deleteById(id);
+        verify(eventOutbox).record("TASK_DELETED", id, null);
         verifyNoInteractions(taskMapper);
     }
 }

@@ -13,6 +13,8 @@ import com.example.repository.TaskRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.example.messaging.TaskEventOutbox;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +22,7 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final TaskMapper taskMapper;
+    private final TaskEventOutbox eventOutbox;
 
     @MeasureTaskDuration
     public List<TaskDto> getAllTasks() {
@@ -37,14 +40,17 @@ public class TaskService {
         return taskMapper.toDto(task);
     }
 
+    @Transactional
     @TaskAudit("CREATED")
     public TaskDto createTask(TaskDto taskDto) {
         Task task = taskMapper.toEntity(taskDto);
         Task savedTask = taskRepository.save(task);
+        eventOutbox.record("TASK_CREATED", savedTask);
 
         return taskMapper.toDto(savedTask);
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     @RequirePositiveTaskId
     @TaskAudit("UPDATED")
@@ -58,13 +64,16 @@ public class TaskService {
         existingTask.setCompleted(taskDto.isCompleted());
 
         Task updatedTask = taskRepository.save(existingTask);
+        eventOutbox.record("TASK_UPDATED", updatedTask);
 
         return taskMapper.toDto(updatedTask);
     }
 
+    @Transactional
     @RequirePositiveTaskId
     @TaskAudit("DELETED")
     public void deleteTask(Long id) {
         taskRepository.deleteById(id);
+        eventOutbox.record("TASK_DELETED", id, null);
     }
 }

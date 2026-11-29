@@ -13,6 +13,7 @@ A Spring Boot task management application developed as part of a series of labor
 | 5 | Asynchronous Processing | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
 | 6 | Quartz Scheduler | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
 | 7 | Multi-module Maven and Microservices | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
+| 8 | Message Brokers — RabbitMQ | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -987,6 +988,172 @@ The original Task Manager was successfully divided into two independently execut
 The project supports a unified Maven build, independent service execution, separate configurations, persistent Quartz scheduling, and individual Docker image creation.
 
 
+---
+
+## Lab 8 — Message Brokers (RabbitMQ)
+
+### Overview
+
+The eighth laboratory assignment introduces asynchronous communication between two independent Spring Boot services using RabbitMQ and Spring AMQP.
+
+The Task Service publishes business events, while the Scheduler Service receives and processes them without direct HTTP communication.
+
+The implementation includes transactional event storage, reliable message delivery, duplicate prevention, and error handling.
+
+### 1. Architecture and Business Events
+
+The system supports three business events:
+
+| Event | Trigger | Consumer Action |
+|---|---|---|
+| `TASK_CREATED` | A task is created | Save the processed event |
+| `TASK_UPDATED` | A task is updated | Save the processed event |
+| `TASK_DELETED` | A task is deleted | Save the processed event |
+
+**Task Service (Producer)** records events in PostgreSQL and publishes them to RabbitMQ.
+
+**Scheduler Service (Consumer)** receives events and stores processing results in the `task_event_receipts` table.
+
+Both services remain independent Maven modules.
+
+### 2. RabbitMQ Configuration
+
+RabbitMQ is configured in `docker-compose.yml` using the `rabbitmq:4-management` image.
+
+- AMQP port: `5672`
+- Management UI: `http://localhost:15672`
+- Development username: `taskapp`
+- Development password: `taskapp`
+
+The messaging topology includes:
+
+| Component | Name |
+|---|---|
+| Topic Exchange | `task.events.exchange` |
+| Main Queue | `task.events.queue` |
+| Routing Pattern | `tasks.#` |
+| Dead Letter Exchange | `task.events.dlx` |
+| Dead Letter Queue | `task.events.dead.queue` |
+
+Spring AMQP automatically declares the exchanges, queues, and bindings through `TaskMessagingConfig`.
+
+RabbitMQ connection settings are configurable using environment variables, including `RABBITMQ_HOST`.
+
+For local execution, the default hostname is `localhost`. Application containers connected to the Docker Compose network use `rabbitmq`.
+
+### 3. Transactional Outbox
+
+Task Service implements the Transactional Outbox pattern.
+
+When a task is created, updated, or deleted, the corresponding event is stored in the `task_event_outbox` table within the same PostgreSQL transaction as the business operation.
+
+If the transaction rolls back, the event record is also rolled back.
+
+`TaskOutboxPublisher` periodically retrieves unpublished events and sends them to RabbitMQ using `RabbitTemplate`.
+
+Publisher confirmations are checked before marking events as published.
+
+This mechanism allows Task Service to continue processing business operations even when RabbitMQ is temporarily unavailable.
+
+### 4. Event Consumption and Idempotency
+
+Scheduler Service uses `TaskEventConsumer` with `@RabbitListener` to receive messages from `task.events.queue`.
+
+Received messages are passed to `TaskEventProcessor`, which validates the event and records its result in PostgreSQL.
+
+Each event has a unique UUID.
+
+The `task_event_receipts` table uses `event_id` as its primary key, and `ON CONFLICT DO NOTHING` prevents duplicate records when the same event is delivered multiple times.
+
+Successfully processed messages are acknowledged to RabbitMQ.
+
+Messages rejected because of processing errors can be redirected to the configured Dead Letter Queue.
+
+### 5. REST API
+
+Processed events can be inspected through Scheduler Service:
+
+`GET http://localhost:8082/api/tasks/events`
+
+The endpoint returns recent processed events, including:
+
+- Event ID
+- Event type
+- Task ID
+- Task title
+- Processing timestamp
+
+Task creation, updating, and deletion are performed through the existing Task Service REST API on port `8080`.
+
+### 6. Running the Application
+
+Start RabbitMQ:
+
+`docker compose up -d rabbitmq`
+
+Start Task Service:
+
+`mvn -pl task-service spring-boot:run`
+
+Start Scheduler Service:
+
+`mvn -pl scheduler-service spring-boot:run`
+
+PostgreSQL and Keycloak must also be available, with the required environment variables configured.
+
+Build and test the complete project:
+
+`mvn clean verify`
+
+### 7. Testing and Verification
+
+Four additional tests were implemented:
+
+| Test Class | Tests | Purpose |
+|---|---:|---|
+| `TaskOutboxRollbackTest` | 2 | PostgreSQL commit and rollback behavior |
+| `TaskEventProcessorTest` | 2 | Duplicate processing and invalid event handling |
+| **Total** | **4** | |
+
+Both test classes completed successfully without failures or skipped tests.
+
+Manual verification demonstrated:
+
+1. Successful publication and processing of `TASK_CREATED`, `TASK_UPDATED`, and `TASK_DELETED`.
+2. Prevention of event publication after transaction rollback.
+3. Communication through RabbitMQ without direct HTTP calls between services.
+4. Successful business operations while Scheduler Service was stopped.
+5. Storage of two pending messages in RabbitMQ and their processing after Scheduler Service restarted.
+6. Duplicate prevention and configuration through environment variables.
+
+### 8. Verification Screenshots
+
+| # | Evidence | Screenshot |
+|---|---|---|
+| 1 | Successful Maven Reactor build | [1.png](screenshots/lab-08/1.png) |
+| 2 | RabbitMQ queues and broker status | [2.png](screenshots/lab-08/2.png) |
+| 3 | Task creation through Task Service | [3.png](screenshots/lab-08/3.png) |
+| 4 | Three event types received by Scheduler Service | [4.png](screenshots/lab-08/4.png) |
+| 5 | Published events in PostgreSQL Outbox | [5.png](screenshots/lab-08/5.png) |
+| 6 | Processed events in PostgreSQL Receipts | [6.png](screenshots/lab-08/6.png) |
+| 7 | Successful commit and rollback tests | [7.png](screenshots/lab-08/7.png) |
+| 8 | Task creation while Consumer is stopped | [8.png](screenshots/lab-08/8.png) |
+| 9 | Two pending messages in RabbitMQ | [9.png](screenshots/lab-08/9.png) |
+| 10 | Both events processed after Consumer restart | [10.png](screenshots/lab-08/10.png) |
+| 11 | Successful idempotency unit tests | [11.png](screenshots/lab-08/11.png) |
+| 12 | Broker configuration and Maven module independence | [12.png](screenshots/lab-08/12.png) |
+
+### Result
+
+Reliable asynchronous communication between Task Service and Scheduler Service was implemented using RabbitMQ.
+
+The system supports transactional event recording, persistent message queues, publisher confirmations, consumer acknowledgements, duplicate prevention, and delayed processing when the Consumer is temporarily unavailable.
+
+All six laboratory acceptance scenarios were verified through automated tests and manual demonstrations.
+
+
+
+
 
 
 ## Notes
@@ -998,8 +1165,3 @@ This application is intended for educational use and local development.
 - Browser-based sessions require appropriate CSRF protection in production.
 - Development credentials should not be used in a production environment.
 - Maven build outputs and generated reports are excluded from Git and can be regenerated locally.
-
-
-
-
-

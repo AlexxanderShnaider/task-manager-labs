@@ -5,6 +5,19 @@ spring:
   application:
     name: scheduler-service
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:taskapp}
+    password: ${RABBITMQ_PASSWORD:taskapp}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/app_db}
     username: ${DB_USERNAME:postgres}
