@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package taskmanager;
+
+option java_multiple_files = true;
+option java_package = "com.example.contracts.grpc";
+
+service TaskLookup {
+  rpc GetTask (TaskIdRequest) returns (TaskReply);
+  rpc GetCompletion (TaskIdRequest) returns (CompletionReply);
+  rpc GetStatistics (StatisticsRequest) returns (StatisticsReply);
+}
+
+message TaskIdRequest {
+  int64 task_id = 1;
+}
+
+message TaskReply {
+  int64 id = 1;
+  string title = 2;
+  bool completed = 3;
+}
+
+message CompletionReply {
+  bool completed = 1;
+}
+
+message StatisticsRequest {}
+
+message StatisticsReply {
+  int64 total = 1;
+  int64 completed = 2;
+  int64 pending = 3;
+}

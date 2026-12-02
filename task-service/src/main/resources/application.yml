@@ -47,3 +47,8 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8081/realms/demo-realm
+app:
+  grpc:
+    server:
+      enabled: ${GRPC_SERVER_ENABLED:false}
+      port: ${GRPC_SERVER_PORT:9090}

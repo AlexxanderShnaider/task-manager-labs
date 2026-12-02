@@ -47,3 +47,14 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/demo-realm}
+
+app:
+  task-client:
+    transport: ${TASK_CLIENT_TRANSPORT:http}
+    http:
+      base-url: ${TASK_SERVICE_HTTP_URL:http://localhost:8080}
+      connect-timeout-ms: ${TASK_HTTP_CONNECT_TIMEOUT_MS:1000}
+      read-timeout-ms: ${TASK_HTTP_READ_TIMEOUT_MS:1500}
+    grpc:
+      target: ${TASK_SERVICE_GRPC_TARGET:localhost:9090}
+      deadline-ms: ${TASK_GRPC_DEADLINE_MS:1500}

@@ -4,16 +4,17 @@ A Spring Boot task management application developed as part of a series of labor
 
 ## Laboratory Assignments
 
-| Lab | Topic                               | Version                                                                       |
-| --- | ----------------------------------- | ----------------------------------------------------------------------------- |
-| 1   | Spring Security, CRUD, OIDC and JWT | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
-| 2   | Unit Testing, Mockito and JaCoCo    | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
-| 3 | Custom Annotations and Spring MVC Extensions | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
-| 4 | Aspect-Oriented Programming (AOP) | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
-| 5 | Asynchronous Processing | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
-| 6 | Quartz Scheduler | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
-| 7 | Multi-module Maven and Microservices | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
-| 8 | Message Brokers — RabbitMQ | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
+| Lab | Topic                                        | Version                                                                       |
+| --- | -------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Spring Security, CRUD, OIDC and JWT          | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
+| 2   | Unit Testing, Mockito and JaCoCo             | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
+| 3   | Custom Annotations and Spring MVC Extensions | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
+| 4   | Aspect-Oriented Programming (AOP)            | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
+| 5   | Asynchronous Processing                      | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
+| 6   | Quartz Scheduler                             | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
+| 7   | Multi-module Maven and Microservices         | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
+| 8   | Message Brokers — RabbitMQ                   | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
+| 9   | Interservice Communication — HTTP and gRPC   | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -305,11 +306,11 @@ The third laboratory assignment demonstrates three different mechanisms for crea
 
 ### Implemented Annotations
 
-| Annotation | Mechanism | Purpose |
-|------------|-----------|---------|
-| `@ValidTaskDetails` | Bean Validation Constraint | Validates the relationship between task title and description |
-| `@CreateTaskEndpoint` | Composed Annotation | Combines POST request mapping and HTTP 201 Created status |
-| `@CurrentUsername` | MVC Argument Resolver | Automatically injects the current user's principal name into a controller parameter |
+| Annotation            | Mechanism                  | Purpose                                                                             |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
+| `@ValidTaskDetails`   | Bean Validation Constraint | Validates the relationship between task title and description                       |
+| `@CreateTaskEndpoint` | Composed Annotation        | Combines POST request mapping and HTTP 201 Created status                           |
+| `@CurrentUsername`    | MVC Argument Resolver      | Automatically injects the current user's principal name into a controller parameter |
 
 ### 1. Bean Validation — `@ValidTaskDetails`
 
@@ -371,13 +372,13 @@ If no principal is available, the resolver returns `"anonymous"`.
 
 JUnit 5, Mockito, Jakarta Validation, and Spring MockMvc are used to verify the three annotation mechanisms.
 
-| Test Class | Tests | Description |
-|------------|------:|-------------|
-| `TaskDetailsValidatorTest` | 2 | Valid and invalid DTO validation |
-| `CurrentUsernameResolverTest` | 3 | Parameter recognition and principal resolution |
-| `TaskAnnotationsMvcTest` | 3 | HTTP routing, response status, validation, and argument injection |
-| **New tests** | **8** | |
-| **Total tests (Labs 1–3)** | **30** | |
+| Test Class                    |  Tests | Description                                                       |
+| ----------------------------- | -----: | ----------------------------------------------------------------- |
+| `TaskDetailsValidatorTest`    |      2 | Valid and invalid DTO validation                                  |
+| `CurrentUsernameResolverTest` |      3 | Parameter recognition and principal resolution                    |
+| `TaskAnnotationsMvcTest`      |      3 | HTTP routing, response status, validation, and argument injection |
+| **New tests**                 |  **8** |                                                                   |
+| **Total tests (Labs 1–3)**    | **30** |                                                                   |
 
 The tests cover all eight acceptance criteria:
 
@@ -396,13 +397,12 @@ The tests do not require a running PostgreSQL database or Keycloak server.
 
 ### Screenshots
 
-| Evidence | Screenshot |
-|----------|------------|
-| Successful Maven test execution | [1.png](screenshots/lab-03/1.png) |
+| Evidence                               | Screenshot                        |
+| -------------------------------------- | --------------------------------- |
+| Successful Maven test execution        | [1.png](screenshots/lab-03/1.png) |
 | Invalid task details (400 Bad Request) | [2.png](screenshots/lab-03/2.png) |
-| Task creation (201 Created) | [3.png](screenshots/lab-03/3.png) |
-| Current user resolution (200 OK) | [4.png](screenshots/lab-03/4.png) |
-
+| Task creation (201 Created)            | [3.png](screenshots/lab-03/3.png) |
+| Current user resolution (200 OK)       | [4.png](screenshots/lab-03/4.png) |
 
 ---
 
@@ -414,11 +414,11 @@ The fourth laboratory assignment introduces Spring AOP and demonstrates how cust
 
 Three custom annotations and their corresponding aspects were implemented.
 
-| Annotation | Aspect | Functionality | Advice |
-|------------|--------|---------------|--------|
-| `@TaskAudit` | `TaskAuditAspect` | Records successful task operations | `@Around` |
-| `@MeasureTaskDuration` | `TaskTimingAspect` | Measures execution time and counts method invocations | `@Around` |
-| `@RequirePositiveTaskId` | `TaskIdAspect` | Rejects invalid task IDs before method execution | `@Before` |
+| Annotation               | Aspect             | Functionality                                         | Advice    |
+| ------------------------ | ------------------ | ----------------------------------------------------- | --------- |
+| `@TaskAudit`             | `TaskAuditAspect`  | Records successful task operations                    | `@Around` |
+| `@MeasureTaskDuration`   | `TaskTimingAspect` | Measures execution time and counts method invocations | `@Around` |
+| `@RequirePositiveTaskId` | `TaskIdAspect`     | Rejects invalid task IDs before method execution      | `@Before` |
 
 All three aspects use annotation-based pointcuts and are applied to existing Task Manager service methods.
 
@@ -525,14 +525,14 @@ This behavior is intentional and demonstrates the proxy-based nature of Spring A
 
 JUnit 5, Mockito, and Spring Test are used to verify aspect behavior.
 
-| Test Class | Tests | Description |
-|------------|------:|-------------|
-| `TaskAuditAspectTest` | 2 | Successful auditing and handling failed operations |
-| `TaskTimingAspectTest` | 2 | Execution measurement and exception handling |
-| `TaskIdAspectTest` | 2 | Acceptance and rejection of task IDs |
-| `AopSelfInvocationTest` | 2 | External invocation and self-invocation behavior |
-| **New tests** | **8** | |
-| **Total tests (Labs 1–4)** | **38** | |
+| Test Class                 |  Tests | Description                                        |
+| -------------------------- | -----: | -------------------------------------------------- |
+| `TaskAuditAspectTest`      |      2 | Successful auditing and handling failed operations |
+| `TaskTimingAspectTest`     |      2 | Execution measurement and exception handling       |
+| `TaskIdAspectTest`         |      2 | Acceptance and rejection of task IDs               |
+| `AopSelfInvocationTest`    |      2 | External invocation and self-invocation behavior   |
+| **New tests**              |  **8** |                                                    |
+| **Total tests (Labs 1–4)** | **38** |                                                    |
 
 The advice logic is tested directly using mocked `ProceedingJoinPoint` or `JoinPoint` objects without starting the full Spring application.
 
@@ -546,15 +546,14 @@ mvn clean verify
 
 ### Screenshots
 
-| Evidence | Screenshot |
-|----------|------------|
-| Successful Maven test execution | [1.png](screenshots/lab-04/1.png) |
-| External invocation triggers the aspect | [2.png](screenshots/lab-04/2.png) |
-| Self-invocation bypasses the aspect | [3.png](screenshots/lab-04/3.png) |
-| Invalid task ID returns HTTP 400 | [4.png](screenshots/lab-04/4.png) |
-| Successful task creation | [5.png](screenshots/lab-04/5.png) |
+| Evidence                                  | Screenshot                        |
+| ----------------------------------------- | --------------------------------- |
+| Successful Maven test execution           | [1.png](screenshots/lab-04/1.png) |
+| External invocation triggers the aspect   | [2.png](screenshots/lab-04/2.png) |
+| Self-invocation bypasses the aspect       | [3.png](screenshots/lab-04/3.png) |
+| Invalid task ID returns HTTP 400          | [4.png](screenshots/lab-04/4.png) |
+| Successful task creation                  | [5.png](screenshots/lab-04/5.png) |
 | Audit history containing the created task | [6.png](screenshots/lab-04/6.png) |
-
 
 ---
 
@@ -566,11 +565,11 @@ The fifth laboratory assignment introduces asynchronous task execution in Spring
 
 Three simulated slow operations were implemented in `TaskAsyncWorker`:
 
-| Operation | Method | Description |
-|-----------|--------|-------------|
-| Notification | `sendNotification()` | Fire-and-forget notification |
-| Report generation | `generateReport()` | Asynchronous report generation |
-| External status | `checkExternalStatus()` | Simulated external API request |
+| Operation         | Method                  | Description                    |
+| ----------------- | ----------------------- | ------------------------------ |
+| Notification      | `sendNotification()`    | Fire-and-forget notification   |
+| Report generation | `generateReport()`      | Asynchronous report generation |
+| External status   | `checkExternalStatus()` | Simulated external API request |
 
 Each operation simulates a delay to demonstrate asynchronous execution.
 
@@ -666,12 +665,12 @@ Endpoint:
 
 JUnit 5, Mockito, and Spring Test are used to verify asynchronous behavior.
 
-| Test Class | Tests | Description |
-|------------|------:|-------------|
-| `TaskAsyncServiceTest` | 4 | Dispatch, result combination, error fallback, timeout |
-| `AsyncExecutionTest` | 2 | Concurrent execution, thread prefix, non-blocking invocation |
-| `TaskAsyncOverloadTest` | 2 | Pool saturation and HTTP 503 handling |
-| **New tests** | **8** | |
+| Test Class              | Tests | Description                                                  |
+| ----------------------- | ----: | ------------------------------------------------------------ |
+| `TaskAsyncServiceTest`  |     4 | Dispatch, result combination, error fallback, timeout        |
+| `AsyncExecutionTest`    |     2 | Concurrent execution, thread prefix, non-blocking invocation |
+| `TaskAsyncOverloadTest` |     2 | Pool saturation and HTTP 503 handling                        |
+| **New tests**           | **8** |                                                              |
 
 The tests verify actual concurrent execution using `CountDownLatch`, without relying only on execution time measurements.
 
@@ -681,16 +680,15 @@ Run all tests:
 
 ### Screenshots
 
-| Evidence | Screenshot |
-|----------|------------|
-| Successful Maven test execution | [1.png](screenshots/lab-05/1.png) |
-| Fire-and-forget notification | [2.png](screenshots/lab-05/2.png) |
-| Combined asynchronous results | [3.png](screenshots/lab-05/3.png) |
+| Evidence                          | Screenshot                        |
+| --------------------------------- | --------------------------------- |
+| Successful Maven test execution   | [1.png](screenshots/lab-05/1.png) |
+| Fire-and-forget notification      | [2.png](screenshots/lab-05/2.png) |
+| Combined asynchronous results     | [3.png](screenshots/lab-05/3.png) |
 | External service failure fallback | [4.png](screenshots/lab-05/4.png) |
-| Timeout handling | [5.png](screenshots/lab-05/5.png) |
-| Async void exception handling | [6.png](screenshots/lab-05/6.png) |
-| Executor overload and HTTP 503 | [7.png](screenshots/lab-05/7.png) |
-
+| Timeout handling                  | [5.png](screenshots/lab-05/5.png) |
+| Async void exception handling     | [6.png](screenshots/lab-05/6.png) |
+| Executor overload and HTTP 503    | [7.png](screenshots/lab-05/7.png) |
 
 ---
 
@@ -704,11 +702,11 @@ The application automatically executes two maintenance operations: recording rem
 
 Two Quartz jobs and three Cron triggers were implemented.
 
-| Job | Trigger | Schedule | Description |
-|-----|---------|----------|-------------|
+| Job               | Trigger             | Schedule    | Description                                     |
+| ----------------- | ------------------- | ----------- | ----------------------------------------------- |
 | `TaskReminderJob` | `morning-reminders` | 09:00 daily | Records reminders for up to 10 incomplete tasks |
 | `TaskReminderJob` | `evening-reminders` | 18:00 daily | Records reminders for up to 30 incomplete tasks |
-| `TaskSummaryJob` | `nightly-summary` | 23:00 daily | Generates daily task statistics |
+| `TaskSummaryJob`  | `nightly-summary`   | 23:00 daily | Generates daily task statistics                 |
 
 All schedules use the `Europe/Kyiv` time zone.
 
@@ -793,11 +791,11 @@ Scheduled jobs and triggers remain stored in PostgreSQL after the application re
 
 Additional endpoints allow Quartz jobs to be triggered and inspected without waiting for their scheduled execution time.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/tasks/quartz/status` | Lists jobs, triggers, and record counts |
-| POST | `/api/tasks/quartz/run/reminders?limit=10` | Manually triggers the reminder job |
-| POST | `/api/tasks/quartz/run/summary` | Manually triggers the daily summary job |
+| Method | Endpoint                                   | Description                             |
+| ------ | ------------------------------------------ | --------------------------------------- |
+| GET    | `/api/tasks/quartz/status`                 | Lists jobs, triggers, and record counts |
+| POST   | `/api/tasks/quartz/run/reminders?limit=10` | Manually triggers the reminder job      |
+| POST   | `/api/tasks/quartz/run/summary`            | Manually triggers the daily summary job |
 
 POST requests require administrator authorization.
 
@@ -809,13 +807,13 @@ HTTP 202 Accepted confirms that the execution request was submitted to Quartz. A
 
 JUnit 5, Mockito, Quartz, and Testcontainers are used to test the scheduling functionality.
 
-| Test Class | Tests | Purpose |
-|------------|------:|---------|
-| `QuartzConfigTest` | 5 | Job identities, triggers, parameters, time zones, and misfire policies |
-| `QuartzJobTest` | 4 | Parameter validation, service delegation, and failure handling |
-| `QuartzNonConcurrentTest` | 1 | Prevention of overlapping job executions |
-| `TaskScheduleIntegrationTest` | 3 | PostgreSQL schema and idempotency |
-| **New tests** | **13** | |
+| Test Class                    |  Tests | Purpose                                                                |
+| ----------------------------- | -----: | ---------------------------------------------------------------------- |
+| `QuartzConfigTest`            |      5 | Job identities, triggers, parameters, time zones, and misfire policies |
+| `QuartzJobTest`               |      4 | Parameter validation, service delegation, and failure handling         |
+| `QuartzNonConcurrentTest`     |      1 | Prevention of overlapping job executions                               |
+| `TaskScheduleIntegrationTest` |      3 | PostgreSQL schema and idempotency                                      |
+| **New tests**                 | **13** |                                                                        |
 
 The integration tests use PostgreSQL in Testcontainers and require a working Docker environment.
 
@@ -843,18 +841,17 @@ The verification demonstrates:
 
 ### Screenshots
 
-| Evidence | Screenshot |
-|----------|------------|
-| Maven build and test results | [1.png](screenshots/lab-06/1.png) |
-| Registered Quartz jobs and triggers | [2.png](screenshots/lab-06/2.png) |
-| Manual reminder job execution | [3.png](screenshots/lab-06/3.png) |
-| Reminder records in PostgreSQL | [4.png](screenshots/lab-06/4.png) |
-| Reminder idempotency verification | [5.png](screenshots/lab-06/5.png) |
-| Manual summary job execution | [6.png](screenshots/lab-06/6.png) |
-| Summary execution and duplicate prevention | [7.png](screenshots/lab-06/7.png) |
+| Evidence                                      | Screenshot                        |
+| --------------------------------------------- | --------------------------------- |
+| Maven build and test results                  | [1.png](screenshots/lab-06/1.png) |
+| Registered Quartz jobs and triggers           | [2.png](screenshots/lab-06/2.png) |
+| Manual reminder job execution                 | [3.png](screenshots/lab-06/3.png) |
+| Reminder records in PostgreSQL                | [4.png](screenshots/lab-06/4.png) |
+| Reminder idempotency verification             | [5.png](screenshots/lab-06/5.png) |
+| Manual summary job execution                  | [6.png](screenshots/lab-06/6.png) |
+| Summary execution and duplicate prevention    | [7.png](screenshots/lab-06/7.png) |
 | Persistent Quartz Cron triggers in PostgreSQL | [8.png](screenshots/lab-06/8.png) |
-| Scheduler recovery after application restart | [9.png](screenshots/lab-06/9.png) |
-
+| Scheduler recovery after application restart  | [9.png](screenshots/lab-06/9.png) |
 
 ## Lab 7 — Multi-module Maven and Microservices
 
@@ -868,10 +865,10 @@ The main objective is to provide independent builds, configurations, tests, and 
 
 The application is organized into two Maven modules:
 
-| Module | Responsibility | Port |
-|---|---|---|
-| `task-service` | Task CRUD, REST API, Spring Security, AOP, asynchronous operations, and web UI | 8080 |
-| `scheduler-service` | Quartz scheduling, task reminders, daily summaries, and manual job execution | 8082 |
+| Module              | Responsibility                                                                 | Port |
+| ------------------- | ------------------------------------------------------------------------------ | ---- |
+| `task-service`      | Task CRUD, REST API, Spring Security, AOP, asynchronous operations, and web UI | 8080 |
+| `scheduler-service` | Quartz scheduling, task reminders, daily summaries, and manual job execution   | 8082 |
 
 Each module contains its own Spring Boot main class, `application.yml`, tests, `pom.xml`, and Dockerfile.
 
@@ -946,12 +943,12 @@ Configure the required database and Keycloak environment variables before startu
 
 Available endpoints:
 
-| Service | Endpoint | Description |
-|---|---|---|
-| Task Service | `http://localhost:8080/` | Task Manager web interface |
+| Service           | Endpoint                                        | Description                    |
+| ----------------- | ----------------------------------------------- | ------------------------------ |
+| Task Service      | `http://localhost:8080/`                        | Task Manager web interface     |
 | Scheduler Service | `http://localhost:8082/api/tasks/quartz/status` | Quartz jobs and trigger status |
-| Scheduler Service | `POST /api/tasks/quartz/run/reminders?limit=10` | Manually trigger reminders |
-| Scheduler Service | `POST /api/tasks/quartz/run/summary` | Manually trigger daily summary |
+| Scheduler Service | `POST /api/tasks/quartz/run/reminders?limit=10` | Manually trigger reminders     |
+| Scheduler Service | `POST /api/tasks/quartz/run/summary`            | Manually trigger daily summary |
 
 Manual Quartz execution requires an administrator Bearer token.
 
@@ -970,23 +967,22 @@ The applications were tested running directly on macOS, while PostgreSQL and Key
 
 ### 8. Verification Screenshots
 
-| # | Evidence | Screenshot |
-|---|---|---|
-| 1 | Multi-module project structure | [1.png](screenshots/lab-07/1.png) |
-| 2 | Root POM configuration and modules | [2.png](screenshots/lab-07/2.png) |
-| 3 | Child POM inheritance and dependencies | [3.png](screenshots/lab-07/3.png) |
-| 4 | Successful Maven Reactor build | [4.png](screenshots/lab-07/4.png) |
-| 5 | Dependency independence verification | [5.png](screenshots/lab-07/5.png) |
-| 6 | Separate main classes and application configurations | [6.png](screenshots/lab-07/6.png) |
-| 7 | Both Spring Boot services running independently | [7.png](screenshots/lab-07/7.png) |
-| 8 | Successfully built Docker images | [8.png](screenshots/lab-07/8.png) |
+| #   | Evidence                                             | Screenshot                        |
+| --- | ---------------------------------------------------- | --------------------------------- |
+| 1   | Multi-module project structure                       | [1.png](screenshots/lab-07/1.png) |
+| 2   | Root POM configuration and modules                   | [2.png](screenshots/lab-07/2.png) |
+| 3   | Child POM inheritance and dependencies               | [3.png](screenshots/lab-07/3.png) |
+| 4   | Successful Maven Reactor build                       | [4.png](screenshots/lab-07/4.png) |
+| 5   | Dependency independence verification                 | [5.png](screenshots/lab-07/5.png) |
+| 6   | Separate main classes and application configurations | [6.png](screenshots/lab-07/6.png) |
+| 7   | Both Spring Boot services running independently      | [7.png](screenshots/lab-07/7.png) |
+| 8   | Successfully built Docker images                     | [8.png](screenshots/lab-07/8.png) |
 
 ### Result
 
 The original Task Manager was successfully divided into two independently executable Spring Boot services.
 
 The project supports a unified Maven build, independent service execution, separate configurations, persistent Quartz scheduling, and individual Docker image creation.
-
 
 ---
 
@@ -1004,8 +1000,8 @@ The implementation includes transactional event storage, reliable message delive
 
 The system supports three business events:
 
-| Event | Trigger | Consumer Action |
-|---|---|---|
+| Event          | Trigger           | Consumer Action          |
+| -------------- | ----------------- | ------------------------ |
 | `TASK_CREATED` | A task is created | Save the processed event |
 | `TASK_UPDATED` | A task is updated | Save the processed event |
 | `TASK_DELETED` | A task is deleted | Save the processed event |
@@ -1027,13 +1023,13 @@ RabbitMQ is configured in `docker-compose.yml` using the `rabbitmq:4-management`
 
 The messaging topology includes:
 
-| Component | Name |
-|---|---|
-| Topic Exchange | `task.events.exchange` |
-| Main Queue | `task.events.queue` |
-| Routing Pattern | `tasks.#` |
-| Dead Letter Exchange | `task.events.dlx` |
-| Dead Letter Queue | `task.events.dead.queue` |
+| Component            | Name                     |
+| -------------------- | ------------------------ |
+| Topic Exchange       | `task.events.exchange`   |
+| Main Queue           | `task.events.queue`      |
+| Routing Pattern      | `tasks.#`                |
+| Dead Letter Exchange | `task.events.dlx`        |
+| Dead Letter Queue    | `task.events.dead.queue` |
 
 Spring AMQP automatically declares the exchanges, queues, and bindings through `TaskMessagingConfig`.
 
@@ -1109,11 +1105,11 @@ Build and test the complete project:
 
 Four additional tests were implemented:
 
-| Test Class | Tests | Purpose |
-|---|---:|---|
-| `TaskOutboxRollbackTest` | 2 | PostgreSQL commit and rollback behavior |
-| `TaskEventProcessorTest` | 2 | Duplicate processing and invalid event handling |
-| **Total** | **4** | |
+| Test Class               | Tests | Purpose                                         |
+| ------------------------ | ----: | ----------------------------------------------- |
+| `TaskOutboxRollbackTest` |     2 | PostgreSQL commit and rollback behavior         |
+| `TaskEventProcessorTest` |     2 | Duplicate processing and invalid event handling |
+| **Total**                | **4** |                                                 |
 
 Both test classes completed successfully without failures or skipped tests.
 
@@ -1128,20 +1124,20 @@ Manual verification demonstrated:
 
 ### 8. Verification Screenshots
 
-| # | Evidence | Screenshot |
-|---|---|---|
-| 1 | Successful Maven Reactor build | [1.png](screenshots/lab-08/1.png) |
-| 2 | RabbitMQ queues and broker status | [2.png](screenshots/lab-08/2.png) |
-| 3 | Task creation through Task Service | [3.png](screenshots/lab-08/3.png) |
-| 4 | Three event types received by Scheduler Service | [4.png](screenshots/lab-08/4.png) |
-| 5 | Published events in PostgreSQL Outbox | [5.png](screenshots/lab-08/5.png) |
-| 6 | Processed events in PostgreSQL Receipts | [6.png](screenshots/lab-08/6.png) |
-| 7 | Successful commit and rollback tests | [7.png](screenshots/lab-08/7.png) |
-| 8 | Task creation while Consumer is stopped | [8.png](screenshots/lab-08/8.png) |
-| 9 | Two pending messages in RabbitMQ | [9.png](screenshots/lab-08/9.png) |
-| 10 | Both events processed after Consumer restart | [10.png](screenshots/lab-08/10.png) |
-| 11 | Successful idempotency unit tests | [11.png](screenshots/lab-08/11.png) |
-| 12 | Broker configuration and Maven module independence | [12.png](screenshots/lab-08/12.png) |
+| #   | Evidence                                           | Screenshot                          |
+| --- | -------------------------------------------------- | ----------------------------------- |
+| 1   | Successful Maven Reactor build                     | [1.png](screenshots/lab-08/1.png)   |
+| 2   | RabbitMQ queues and broker status                  | [2.png](screenshots/lab-08/2.png)   |
+| 3   | Task creation through Task Service                 | [3.png](screenshots/lab-08/3.png)   |
+| 4   | Three event types received by Scheduler Service    | [4.png](screenshots/lab-08/4.png)   |
+| 5   | Published events in PostgreSQL Outbox              | [5.png](screenshots/lab-08/5.png)   |
+| 6   | Processed events in PostgreSQL Receipts            | [6.png](screenshots/lab-08/6.png)   |
+| 7   | Successful commit and rollback tests               | [7.png](screenshots/lab-08/7.png)   |
+| 8   | Task creation while Consumer is stopped            | [8.png](screenshots/lab-08/8.png)   |
+| 9   | Two pending messages in RabbitMQ                   | [9.png](screenshots/lab-08/9.png)   |
+| 10  | Both events processed after Consumer restart       | [10.png](screenshots/lab-08/10.png) |
+| 11  | Successful idempotency unit tests                  | [11.png](screenshots/lab-08/11.png) |
+| 12  | Broker configuration and Maven module independence | [12.png](screenshots/lab-08/12.png) |
 
 ### Result
 
@@ -1151,10 +1147,296 @@ The system supports transactional event recording, persistent message queues, pu
 
 All six laboratory acceptance scenarios were verified through automated tests and manual demonstrations.
 
+---
 
+## Lab 9 — Interservice Communication (HTTP and gRPC)
 
+### Overview
 
+Laboratory 9 implements synchronous communication between two independent Spring Boot services using REST/HTTP and gRPC.
 
+**Task Service** acts as the data provider, exposing task information through REST endpoints and a gRPC server.
+
+**Scheduler Service** acts as the client, accessing Task Service through interchangeable HTTP and gRPC adapters.
+
+The implementation follows the **Ports and Adapters** architectural approach. Business logic depends on Java interfaces rather than specific network protocols.
+
+The existing Quartz scheduling and RabbitMQ messaging functionality is preserved.
+
+### 1. Business Operations
+
+Three business operations are available through both HTTP and gRPC:
+
+| Operation      | Description                                                      |
+| -------------- | ---------------------------------------------------------------- |
+| Get Task       | Retrieve a task by ID, including its title and completion status |
+| Get Completion | Check whether a specific task is completed                       |
+| Get Statistics | Retrieve total, completed, and pending task counts               |
+
+Both protocols use the same business logic implemented in `TaskLookupService`.
+
+### 2. Shared Contracts Module
+
+A new Maven module named `contracts` was added to the project.
+
+The file `contracts/src/main/proto/task_lookup.proto` defines the gRPC contract:
+
+```protobuf
+service TaskLookup {
+  rpc GetTask (TaskIdRequest) returns (TaskReply);
+  rpc GetCompletion (TaskIdRequest) returns (CompletionReply);
+  rpc GetStatistics (StatisticsRequest) returns (StatisticsReply);
+}
+```
+
+The contract describes available RPC operations and their request/response messages.
+
+The `protobuf-maven-plugin` automatically generates Java classes and gRPC stubs during the Maven build.
+
+Examples of generated classes:
+
+- `TaskLookupGrpc.java`
+- `TaskIdRequest.java`
+- `TaskReply.java`
+- `CompletionReply.java`
+- `StatisticsRequest.java`
+- `StatisticsReply.java`
+
+Generated files are located in `contracts/target/generated-sources/protobuf` and are not committed to Git.
+
+Both Spring Boot services depend on the shared `contracts` module without depending on each other's implementation modules.
+
+### 3. Task Service — REST and gRPC Server
+
+Task Service exposes three REST endpoints:
+
+```http
+GET /api/interservice/tasks/{taskId}
+GET /api/interservice/tasks/{taskId}/completion
+GET /api/interservice/tasks/statistics
+```
+
+The REST API runs on port `8080`.
+
+The gRPC server implements the corresponding methods from the shared Protobuf contract and runs on port `9090`.
+
+The `GrpcServerLifecycle` class manages the gRPC server lifecycle together with the Spring Boot application.
+
+The gRPC server is disabled by default and can be enabled using:
+
+```bash
+GRPC_SERVER_ENABLED=true
+```
+
+Both REST and gRPC implementations delegate business operations to `TaskLookupService`, which retrieves task information from PostgreSQL through Spring Data JPA.
+
+For missing tasks, REST returns HTTP `404`, while gRPC returns the `NOT_FOUND` status.
+
+### 4. Scheduler Service — Ports and Adapters
+
+Scheduler Service defines three business interfaces:
+
+- `TaskPorts.Details`
+- `TaskPorts.Completion`
+- `TaskPorts.Statistics`
+
+These interfaces describe the required operations independently of the communication protocol.
+
+Two adapters implement these contracts:
+
+**HttpTaskAdapter**
+
+Uses Spring's declarative HTTP client based on `@HttpExchange`, `@GetExchange`, `RestClient`, and `HttpServiceProxyFactory`.
+
+**GrpcTaskAdapter**
+
+Uses generated gRPC stubs, `ManagedChannel`, and Protocol Buffers messages to communicate with Task Service.
+
+Both implementations return the same domain objects: `TaskInfo` and `TaskStatistics`.
+
+`TaskLookupFacade` accesses the selected adapter through the business interfaces.
+
+The active adapter is selected during application startup through the `TASK_CLIENT_TRANSPORT` property:
+
+```bash
+TASK_CLIENT_TRANSPORT=http
+```
+
+or:
+
+```bash
+TASK_CLIENT_TRANSPORT=grpc
+```
+
+The `TaskClientConfiguration` class creates the corresponding Spring Bean.
+
+An unsupported transport value causes application startup to fail immediately.
+
+### 5. Timeouts and Error Handling
+
+Explicit timeout settings were configured for both communication protocols.
+
+HTTP uses:
+
+- Connection timeout
+- Read timeout
+
+gRPC uses:
+
+- Deadline for each remote procedure call
+
+Both adapters translate protocol-specific failures into application-level exceptions.
+
+| Application Exception              | Meaning                                            | HTTP Response             |
+| ---------------------------------- | -------------------------------------------------- | ------------------------- |
+| `TaskLookupExceptions.NotFound`    | Requested task does not exist                      | `404 Not Found`           |
+| `TaskLookupExceptions.Unavailable` | Remote service is unavailable or the request fails | `503 Service Unavailable` |
+
+The `TaskLookupExceptionHandler` provides consistent HTTP error responses.
+
+This prevents controllers and business logic from depending on HTTP-specific or gRPC-specific exception types.
+
+### 6. Configuration
+
+The implementation supports local development defaults and environment-variable overrides.
+
+| Environment Variable           | Description                          | Default                 |
+| ------------------------------ | ------------------------------------ | ----------------------- |
+| `GRPC_SERVER_ENABLED`          | Enables the Task Service gRPC server | `false`                 |
+| `GRPC_SERVER_PORT`             | gRPC server port                     | `9090`                  |
+| `TASK_CLIENT_TRANSPORT`        | Communication protocol               | `http`                  |
+| `TASK_SERVICE_HTTP_URL`        | Task Service REST address            | `http://localhost:8080` |
+| `TASK_SERVICE_GRPC_TARGET`     | Task Service gRPC address            | `localhost:9090`        |
+| `TASK_HTTP_CONNECT_TIMEOUT_MS` | HTTP connection timeout              | `1000`                  |
+| `TASK_HTTP_READ_TIMEOUT_MS`    | HTTP read timeout                    | `1500`                  |
+| `TASK_GRPC_DEADLINE_MS`        | gRPC deadline                        | `1500`                  |
+
+In Docker environments, the service addresses can be overridden using container hostnames.
+
+### 7. Running the Application
+
+Start PostgreSQL, Keycloak, and RabbitMQ:
+
+```bash
+docker compose up -d
+```
+
+Build the complete Maven project:
+
+```bash
+mvn clean verify
+```
+
+Configure the Keycloak client secret for Task Service.
+
+Start Task Service with gRPC enabled:
+
+```bash
+GRPC_SERVER_ENABLED=true \
+mvn -pl task-service spring-boot:run
+```
+
+Start Scheduler Service using HTTP:
+
+```bash
+TASK_CLIENT_TRANSPORT=http \
+mvn -pl scheduler-service spring-boot:run
+```
+
+Alternatively, start Scheduler Service using gRPC:
+
+```bash
+TASK_CLIENT_TRANSPORT=grpc \
+mvn -pl scheduler-service spring-boot:run
+```
+
+The Scheduler Service REST API remains available on port `8082` in both modes.
+
+Example requests:
+
+```bash
+curl -i http://localhost:8082/api/interservice/tasks/statistics
+
+curl -i http://localhost:8082/api/interservice/tasks/14
+
+curl -i http://localhost:8082/api/interservice/tasks/14/completion
+```
+
+The task ID must correspond to an existing task in the database.
+
+### 8. Automated Testing
+
+Four additional test classes were implemented:
+
+| Test Class                       |  Tests | Verification                                                                  |
+| -------------------------------- | -----: | ----------------------------------------------------------------------------- |
+| `HttpTaskAdapterTest`            |      7 | Successful HTTP requests, 404/500 errors, read timeout, server unavailability |
+| `GrpcTaskAdapterTest`            |      7 | Successful RPC calls, NOT_FOUND, INTERNAL, deadline, server unavailability    |
+| `TaskClientConfigurationTest`    |      4 | HTTP/gRPC selection, invalid transport, invalid timeout                       |
+| `TaskLookupExceptionHandlerTest` |      2 | Correct HTTP 404 and 503 mappings                                             |
+| **Total**                        | **20** |                                                                               |
+
+HTTP and gRPC tests use local test servers.
+
+Run the Lab 9 tests:
+
+```bash
+mvn -pl scheduler-service -am \
+  -Dtest=HttpTaskAdapterTest,GrpcTaskAdapterTest,TaskClientConfigurationTest,TaskLookupExceptionHandlerTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  test
+```
+
+Verified result:
+
+```text
+Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+The complete Maven reactor build also completed successfully.
+
+### 9. Manual Verification
+
+The following scenarios were demonstrated:
+
+1. Successful execution of three business operations using the HTTP adapter.
+2. Successful execution of the same operations using the gRPC adapter.
+3. HTTP `404` response when a requested task does not exist.
+4. gRPC `NOT_FOUND` translated into HTTP `404`.
+5. HTTP connection failure translated into `503 Service Unavailable`.
+6. gRPC connection failure translated into `503 Service Unavailable`.
+7. Application startup failure when `TASK_CLIENT_TRANSPORT=invalid`.
+8. Successful execution of all 20 automated tests.
+9. Automatic Java code generation from the `.proto` contract.
+10. Configurable ports, connection timeouts, read timeouts, and gRPC deadlines.
+
+### 10. Verification Screenshots
+
+| #   | Description                                            | Screenshot                          |
+| --- | ------------------------------------------------------ | ----------------------------------- |
+| 1   | Successful Maven reactor build                         | [1.png](screenshots/lab-09/1.png)   |
+| 2   | Protobuf contract and generated Java classes           | [2.png](screenshots/lab-09/2.png)   |
+| 3   | Task Service REST and gRPC servers started             | [3.png](screenshots/lab-09/3.png)   |
+| 4   | Three successful business operations via HTTP          | [4.png](screenshots/lab-09/4.png)   |
+| 5   | Three successful business operations via gRPC          | [5.png](screenshots/lab-09/5.png)   |
+| 6   | HTTP adapter: task not found (404)                     | [6.png](screenshots/lab-09/6.png)   |
+| 7   | gRPC adapter: task not found (404)                     | [7.png](screenshots/lab-09/7.png)   |
+| 8   | HTTP adapter: Task Service unavailable (503)           | [8.png](screenshots/lab-09/8.png)   |
+| 9   | gRPC adapter: Task Service unavailable (503)           | [9.png](screenshots/lab-09/9.png)   |
+| 10  | Invalid transport configuration causes startup failure | [10.png](screenshots/lab-09/10.png) |
+| 11  | All 20 automated tests passed                          | [11.png](screenshots/lab-09/11.png) |
+| 12  | Ports, adapter selection, and timeout configuration    | [12.png](screenshots/lab-09/12.png) |
+
+### Result
+
+Laboratory 9 successfully implements synchronous interservice communication using REST/HTTP and gRPC.
+
+The system provides three business operations through interchangeable adapters, with automatic client selection based on configuration.
+
+The implementation includes a shared Protocol Buffers contract, generated Java classes, explicit network timeouts, gRPC deadlines, unified error handling, and automated testing.
+
+All three main Maven modules and the shared contracts module compile successfully, and all 20 new automated tests pass.
 
 ## Notes
 

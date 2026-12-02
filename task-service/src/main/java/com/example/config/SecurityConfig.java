@@ -41,8 +41,9 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/").permitAll()
+                        .requestMatchers("/", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/tasks/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/interservice/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/tasks/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/tasks/**").hasAuthority("ROLE_ADMIN")
                         .anyRequest().authenticated())
