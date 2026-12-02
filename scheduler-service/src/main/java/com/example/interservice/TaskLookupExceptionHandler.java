@@ -27,4 +27,15 @@ public class TaskLookupExceptionHandler {
                 Map.of("error", "TASK_SERVICE_UNAVAILABLE",
                        "message", ex.getMessage()));
     }
+
+    @ExceptionHandler(TaskLookupExceptions.CircuitOpen.class)
+    public ResponseEntity<Map<String, String>> circuitOpen(
+            TaskLookupExceptions.CircuitOpen ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of(
+                        "error", "TASK_CIRCUIT_OPEN",
+                        "message", ex.getMessage()));
+    }
 }

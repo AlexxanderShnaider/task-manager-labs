@@ -39,7 +39,7 @@ spring:
       org.quartz.threadPool.threadCount: 3
       org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
       org.quartz.jobStore.tablePrefix: QRTZ_
-      org.quartz.jobStore.isClustered: false
+      org.quartz.jobStore.isClustered: ${QUARTZ_CLUSTERED:false}
       org.quartz.jobStore.misfireThreshold: 60000
 
   security:
@@ -49,6 +49,13 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/demo-realm}
 
 app:
+  instance-id: ${APP_INSTANCE_ID:local}
+  lab10:
+    shedlock:
+      enabled: ${SHEDLOCK_DEMO_ENABLED:false}
+      cron: "${SHEDLOCK_DEMO_CRON:*/15 * * * * *}"
+      lock-at-most-for: ${SHEDLOCK_LOCK_AT_MOST_FOR:PT30S}
+      lock-at-least-for: ${SHEDLOCK_LOCK_AT_LEAST_FOR:PT12S}
   task-client:
     transport: ${TASK_CLIENT_TRANSPORT:http}
     http:
@@ -58,3 +65,31 @@ app:
     grpc:
       target: ${TASK_SERVICE_GRPC_TARGET:localhost:9090}
       deadline-ms: ${TASK_GRPC_DEADLINE_MS:1500}
+
+resilience4j:
+  retry:
+    retryAspectOrder: 2
+    instances:
+      taskLookup:
+        maxAttempts: 3
+        waitDuration: 500ms
+        retryExceptions:
+          - com.example.interservice.TaskLookupExceptions$Unavailable
+        ignoreExceptions:
+          - com.example.interservice.TaskLookupExceptions$NotFound
+
+  circuitbreaker:
+    circuitBreakerAspectOrder: 1
+    instances:
+      taskLookup:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 4
+        minimumNumberOfCalls: 4
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        recordExceptions:
+          - com.example.interservice.TaskLookupExceptions$Unavailable
+        ignoreExceptions:
+          - com.example.interservice.TaskLookupExceptions$NotFound

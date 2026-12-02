@@ -4,17 +4,18 @@ A Spring Boot task management application developed as part of a series of labor
 
 ## Laboratory Assignments
 
-| Lab | Topic                                        | Version                                                                       |
-| --- | -------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1   | Spring Security, CRUD, OIDC and JWT          | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
-| 2   | Unit Testing, Mockito and JaCoCo             | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
-| 3   | Custom Annotations and Spring MVC Extensions | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
-| 4   | Aspect-Oriented Programming (AOP)            | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
-| 5   | Asynchronous Processing                      | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
-| 6   | Quartz Scheduler                             | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
-| 7   | Multi-module Maven and Microservices         | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
-| 8   | Message Brokers — RabbitMQ                   | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
-| 9   | Interservice Communication — HTTP and gRPC   | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
+| Lab | Topic                                                          | Version                                                                       |
+| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Spring Security, CRUD, OIDC and JWT                            | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
+| 2   | Unit Testing, Mockito and JaCoCo                               | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
+| 3   | Custom Annotations and Spring MVC Extensions                   | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
+| 4   | Aspect-Oriented Programming (AOP)                              | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
+| 5   | Asynchronous Processing                                        | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
+| 6   | Quartz Scheduler                                               | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
+| 7   | Multi-module Maven and Microservices                           | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
+| 8   | Message Brokers — RabbitMQ                                     | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
+| 9   | Interservice Communication — HTTP and gRPC                     | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
+| 10  | Resilience — Retry, Circuit Breaker, Idempotency-Key, ShedLock | [lab-10](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-10) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -1437,6 +1438,229 @@ The system provides three business operations through interchangeable adapters, 
 The implementation includes a shared Protocol Buffers contract, generated Java classes, explicit network timeouts, gRPC deadlines, unified error handling, and automated testing.
 
 All three main Maven modules and the shared contracts module compile successfully, and all 20 new automated tests pass.
+
+---
+
+## Lab 10 — Resilience
+
+### Overview
+
+Laboratory 10 improves the reliability and fault tolerance of the Task Manager microservice architecture.
+
+Building on the HTTP and gRPC communication implemented in Lab 9, this laboratory introduces three mechanisms:
+
+- **Resilience4j** — Retry, Circuit Breaker, and Fallback for synchronous interservice communication.
+- **Idempotency-Key** — protection against duplicate object creation when clients repeat POST requests.
+- **ShedLock** — distributed locking for scheduled tasks running across multiple service instances.
+
+The implementation preserves the existing Task Service, Scheduler Service, RabbitMQ messaging, and PostgreSQL infrastructure.
+
+### 1. Resilience4j — Fault-Tolerant Communication
+
+The Scheduler Service uses Resilience4j to protect the three business operations implemented in Lab 9:
+
+- Retrieve task details by ID.
+- Check task completion status.
+- Retrieve task statistics.
+
+A new `ResilientTaskAdapter` decorates the existing `TaskPorts.Adapter` interface without changing the business controllers or the underlying HTTP and gRPC adapters.
+
+**Retry**
+
+Temporary communication failures trigger automatic retries. The mechanism is configured to perform up to three attempts with a 500 ms waiting period between attempts.
+
+Only `TaskLookupExceptions.Unavailable` is retried. A missing task (`NotFound`) is treated as a valid business outcome and does not trigger retries.
+
+**Circuit Breaker**
+
+The Circuit Breaker monitors the results of remote operations and temporarily blocks further calls when the failure threshold is exceeded.
+
+Configuration:
+
+| Parameter                 | Value       |
+| ------------------------- | ----------- |
+| Sliding window type       | COUNT_BASED |
+| Sliding window size       | 4           |
+| Minimum number of calls   | 4           |
+| Failure rate threshold    | 50%         |
+| Open-state waiting period | 15 seconds  |
+| Permitted half-open calls | 2           |
+
+The Circuit Breaker transitions between `CLOSED`, `OPEN`, and `HALF_OPEN` states.
+
+**Fallback**
+
+When the Circuit Breaker is open, the application throws a dedicated `CircuitOpen` exception, mapped to HTTP `503 Service Unavailable`.
+
+The response contains the error identifier `TASK_CIRCUIT_OPEN`, distinguishing a blocked request from an ordinary remote-service failure.
+
+**Event Logging**
+
+`ResilienceEventLogger` records every retry and Circuit Breaker state transition, allowing the fault-tolerance mechanism to be observed through application logs.
+
+All configuration parameters are stored in `scheduler-service/src/main/resources/application.yml`.
+
+### 2. Idempotency-Key — Duplicate Request Protection
+
+Task Service implements idempotent task creation through the REST endpoint:
+
+`POST /api/tasks/idempotent`
+
+Clients can supply an optional `Idempotency-Key` HTTP header.
+
+The implementation uses `IdempotentTaskController` and `IdempotentTaskCreationService`.
+
+The first request with a new key creates a task and stores the successful response in PostgreSQL.
+
+When the same authenticated user repeats an identical request with the same key, the previously stored response is returned without creating another task.
+
+**Idempotency behavior:**
+
+| Scenario                                       | Result                              |
+| ---------------------------------------------- | ----------------------------------- |
+| First request with a new key                   | Creates a task; HTTP 201            |
+| Repeated identical request with the same key   | Returns the original task; HTTP 201 |
+| Same key with different request data           | HTTP 409 Conflict                   |
+| Same key used by a different user              | Independent request                 |
+| Request without Idempotency-Key                | Normal task creation                |
+| Failed creation with a rolled-back transaction | Key can be reused                   |
+
+The database table `task_idempotency_records` stores:
+
+- User identifier and idempotency key.
+- SHA-256 hash of the request.
+- Serialized JSON response.
+- Creation timestamp.
+
+A unique database constraint on `(user_id, idem_key)` prevents different requests from claiming the same key for the same user.
+
+The service uses `@Transactional` to keep task creation and the stored response in the same database transaction. If creation fails, the transaction rolls back without preserving the idempotency record.
+
+The table is created through a Liquibase migration.
+
+### 3. ShedLock — Distributed Scheduled Task Execution
+
+Scheduler Service uses ShedLock to prevent duplicate execution of a scheduled task when multiple application instances share the same PostgreSQL database.
+
+The implementation consists of:
+
+- `ShedLockConfiguration` — enables scheduled tasks and configures the JDBC-based `LockProvider`.
+- `ShedLockDemoJob` — demonstrates execution protected by `@SchedulerLock`.
+- A Liquibase migration creating the `shedlock` table.
+
+The demonstration method runs every 15 seconds when enabled.
+
+Its locking configuration uses:
+
+| Parameter             | Value                |
+| --------------------- | -------------------- |
+| Scheduled interval    | 15 seconds           |
+| Lock name             | `lab10ScheduledDemo` |
+| Maximum lock duration | 30 seconds           |
+| Minimum lock duration | 12 seconds           |
+| Lock storage          | PostgreSQL           |
+
+The lock provider uses database time to coordinate locking between instances.
+
+ShedLock does not assign a permanent leader. Instead, it ensures that only one instance executes the protected scheduled method at a time.
+
+### 4. Configuration and Running
+
+**Start the infrastructure:**
+
+`docker compose up -d`
+
+**Start Task Service:**
+
+`mvn -pl task-service spring-boot:run`
+
+Task Service requires the existing Keycloak client-secret configuration.
+
+**Start Scheduler Service with the HTTP adapter:**
+
+`TASK_CLIENT_TRANSPORT=http mvn -pl scheduler-service spring-boot:run`
+
+**Enable the ShedLock demonstration with two instances:**
+
+Instance 1:
+
+`APP_INSTANCE_ID=instance-1 SERVER_PORT=8082 SHEDLOCK_DEMO_ENABLED=true QUARTZ_CLUSTERED=true mvn -pl scheduler-service spring-boot:run`
+
+Instance 2:
+
+`APP_INSTANCE_ID=instance-2 SERVER_PORT=8083 SHEDLOCK_DEMO_ENABLED=true QUARTZ_CLUSTERED=true mvn -pl scheduler-service spring-boot:run`
+
+Both instances use the same PostgreSQL database but expose different HTTP ports.
+
+Quartz clustering is enabled for the two-instance demonstration.
+
+The scheduled demonstration is disabled by default and controlled through the `SHEDLOCK_DEMO_ENABLED` environment variable.
+
+### 5. Automated Testing
+
+Three new automated test classes verify the implemented resilience mechanisms.
+
+| Test Class                          |  Tests | Verification                                                                                            |
+| ----------------------------------- | -----: | ------------------------------------------------------------------------------------------------------- |
+| `IdempotentTaskCreationServiceTest` |      6 | Repeated requests, conflicting bodies, user isolation, missing keys, transaction rollback, invalid keys |
+| `ResilientTaskAdapterTest`          |      5 | Retry behavior, recovery, ignored business errors, Circuit Breaker opening, decorated operations        |
+| `ShedLockIntegrationTest`           |      1 | Exclusive database locking between two independent lock providers                                       |
+| **Total**                           | **12** |                                                                                                         |
+
+The idempotency and ShedLock tests use PostgreSQL through Testcontainers.
+
+Resilience4j tests verify the actual Spring AOP behavior of Retry and Circuit Breaker.
+
+All 12 new tests passed with zero failures and errors.
+
+The complete multi-module project was also verified using:
+
+`mvn clean verify`
+
+**Result: BUILD SUCCESS**
+
+### 6. Manual Verification
+
+The following scenarios were successfully demonstrated:
+
+1. Retry attempts are recorded when Task Service is unavailable.
+2. Circuit Breaker transitions from `CLOSED` to `OPEN` and subsequently to `HALF_OPEN`.
+3. Open Circuit Breaker requests return HTTP 503 with `TASK_CIRCUIT_OPEN`.
+4. Two identical POST requests with the same Idempotency-Key return the same task ID.
+5. Reusing an Idempotency-Key with different request data produces HTTP 409.
+6. Two Scheduler Service instances execute the ShedLock-protected scheduled task without simultaneous duplicate execution.
+7. The shared PostgreSQL `shedlock` table contains the recorded lock information.
+8. All automated tests and the complete Maven build pass successfully.
+
+### 7. Verification Screenshots
+
+| #   | Description                                                          | Screenshot                          |
+| --- | -------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Successful multi-module Maven build                                  | [1.png](screenshots/lab-10/1.png)   |
+| 2   | Resilience4j decorator with Retry, Circuit Breaker, and Fallback     | [2.png](screenshots/lab-10/2.png)   |
+| 3   | Retry and Circuit Breaker YAML configuration                         | [3.png](screenshots/lab-10/3.png)   |
+| 4   | Retry events and Circuit Breaker state transitions                   | [4.png](screenshots/lab-10/4.png)   |
+| 5   | HTTP 503 response with `TASK_CIRCUIT_OPEN`                           | [5.png](screenshots/lab-10/5.png)   |
+| 6   | Repeated POST requests return the same task ID                       | [6.png](screenshots/lab-10/6.png)   |
+| 7   | HTTP 409 for an Idempotency-Key conflict                             | [7.png](screenshots/lab-10/7.png)   |
+| 8   | Transactional idempotency implementation                             | [8.png](screenshots/lab-10/8.png)   |
+| 9   | ShedLock scheduled job and JDBC configuration                        | [9.png](screenshots/lab-10/9.png)   |
+| 10  | Two Scheduler Service instances demonstrating distributed locking    | [10.png](screenshots/lab-10/10.png) |
+| 11  | PostgreSQL ShedLock database record                                  | [11.png](screenshots/lab-10/11.png) |
+| 12  | Six successful Idempotency-Key tests                                 | [12.png](screenshots/lab-10/12.png) |
+| 13  | Five successful Resilience4j tests and one ShedLock integration test | [13.png](screenshots/lab-10/13.png) |
+
+### Result
+
+Laboratory 10 successfully improves the fault tolerance and reliability of the Task Manager system.
+
+**Resilience4j** protects interservice communication against temporary failures and prolonged service outages.
+
+**Idempotency-Key** prevents duplicate task creation when requests are repeated, including cases where the original response was lost.
+
+**ShedLock** coordinates scheduled task execution across multiple application instances using PostgreSQL.
+
+All three mechanisms were implemented, manually verified, and covered by automated tests. The complete Maven build finished successfully.
 
 ## Notes
 

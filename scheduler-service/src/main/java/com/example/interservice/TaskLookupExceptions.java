@@ -15,4 +15,10 @@ public final class TaskLookupExceptions {
             super(message);
         }
     }
+
+    public static class CircuitOpen extends RuntimeException {
+        public CircuitOpen(String message) {
+            super(message);
+        }
+    }
 }

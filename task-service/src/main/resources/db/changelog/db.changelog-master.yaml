@@ -28,3 +28,7 @@ databaseChangeLog:
                   name: completed
                   type: BOOLEAN
                   defaultValueBoolean: false
+
+  - include:
+      file: db/changelog/db.changelog-lab10.yaml
+      relativeToChangelogFile: false
