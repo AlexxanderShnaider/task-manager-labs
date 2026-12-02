@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: lab11-audit-and-batch
+      author: lab11
+      changes:
+        - sqlFile:
+            path: db/changelog/lab11-schema.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: true
+  - changeSet:
+      id: lab11-fix-batch-job-sequence
+      author: lab11
+      changes:
+        - sql:
+            sql: CREATE SEQUENCE IF NOT EXISTS batch_job_seq START WITH 1 INCREMENT BY 1

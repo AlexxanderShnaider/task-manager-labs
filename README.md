@@ -4,18 +4,19 @@ A Spring Boot task management application developed as part of a series of labor
 
 ## Laboratory Assignments
 
-| Lab | Topic                                                          | Version                                                                       |
-| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1   | Spring Security, CRUD, OIDC and JWT                            | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
-| 2   | Unit Testing, Mockito and JaCoCo                               | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
-| 3   | Custom Annotations and Spring MVC Extensions                   | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
-| 4   | Aspect-Oriented Programming (AOP)                              | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
-| 5   | Asynchronous Processing                                        | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
-| 6   | Quartz Scheduler                                               | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
-| 7   | Multi-module Maven and Microservices                           | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
-| 8   | Message Brokers — RabbitMQ                                     | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
-| 9   | Interservice Communication — HTTP and gRPC                     | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
-| 10  | Resilience — Retry, Circuit Breaker, Idempotency-Key, ShedLock | [lab-10](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-10) |
+| Lab | Topic                                                                      | Version                                                                       |
+| --- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Spring Security, CRUD, OIDC and JWT                                        | [lab-01](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-01) |
+| 2   | Unit Testing, Mockito and JaCoCo                                           | [lab-02](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-02) |
+| 3   | Custom Annotations and Spring MVC Extensions                               | [lab-03](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-03) |
+| 4   | Aspect-Oriented Programming (AOP)                                          | [lab-04](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-04) |
+| 5   | Asynchronous Processing                                                    | [lab-05](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-05) |
+| 6   | Quartz Scheduler                                                           | [lab-06](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-06) |
+| 7   | Multi-module Maven and Microservices                                       | [lab-07](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-07) |
+| 8   | Message Brokers — RabbitMQ                                                 | [lab-08](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-08) |
+| 9   | Interservice Communication — HTTP and gRPC                                 | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
+| 10  | Resilience — Retry, Circuit Breaker, Idempotency-Key, ShedLock             | [lab-10](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-10) |
+| 11  | Auditing — Spring Data Auditing, Hibernate Envers, Spring Batch CSV Import | [lab-11](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-11) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -1661,6 +1662,279 @@ Laboratory 10 successfully improves the fault tolerance and reliability of the T
 **ShedLock** coordinates scheduled task execution across multiple application instances using PostgreSQL.
 
 All three mechanisms were implemented, manually verified, and covered by automated tests. The complete Maven build finished successfully.
+
+---
+
+## Lab 11 — Auditing
+
+### Overview
+
+Laboratory 11 introduces entity auditing, revision history, and fault-tolerant CSV imports into the Task Manager application.
+
+The implementation uses three main technologies:
+
+- **Spring Data JPA Auditing** — automatically records who created or modified an entity and when.
+- **Hibernate Envers** — maintains a revision history of entity changes.
+- **Spring Batch** — processes CSV files in configurable chunks, validates records, handles errors, and prevents duplicate imports.
+
+The new functionality is implemented in Task Service and integrates with the existing PostgreSQL, Liquibase, Spring Security, and JPA infrastructure.
+
+### 1. Spring Data Auditing
+
+Auditing is enabled for three JPA entities:
+
+- `Task`
+- `TaskCsvImportRun`
+- `TaskCsvImportSkip`
+
+The shared `AuditedFields` superclass provides four fields:
+
+| Field       | Description                   |
+| ----------- | ----------------------------- |
+| `createdAt` | Entity creation timestamp     |
+| `createdBy` | Identity of the creator       |
+| `updatedAt` | Last modification timestamp   |
+| `updatedBy` | Identity of the last modifier |
+
+The fields are managed automatically using `@CreatedDate`, `@CreatedBy`, `@LastModifiedDate`, and `@LastModifiedBy`.
+
+`Lab11AuditConfiguration` enables auditing through `@EnableJpaAuditing`.
+
+`Lab11AuditIdentity` retrieves the current user from Spring Security's `SecurityContextHolder`. If no authenticated user is available, the identity defaults to `system`.
+
+For CSV imports, an explicit import identity overrides the security context, making it possible to distinguish automated changes from user actions.
+
+### 2. Hibernate Envers — Revision History
+
+Hibernate Envers is used to record historical versions of the three audited entities.
+
+Each revision includes:
+
+- Revision number.
+- Revision timestamp.
+- Identity responsible for the change.
+- Revision type (`ADD`, `MOD`, or `DEL`).
+- Snapshot of the entity at that revision.
+
+Revision metadata is stored in `lab11_revisions`, while entity versions are stored in corresponding audit tables, including `tasks_aud`.
+
+The technical field `lastDiagnostic` is excluded from revision history using `@NotAudited`, because diagnostic information is not essential to the business history of an import.
+
+An ADMIN-protected REST endpoint provides access to task history:
+
+`GET /api/admin/audit/tasks/{id}`
+
+The endpoint returns the revision history, including timestamps, actors, revision types, and entity snapshots.
+
+### 3. Spring Batch — Chunk-Oriented CSV Import
+
+CSV import is implemented as a Spring Batch Job consisting of a reader, processor, and writer.
+
+**Reader**
+
+`FlatFileItemReader` reads CSV records and maps them into `CsvTaskRow` objects. The CSV format contains:
+
+`externalKey,title,description,completed`
+
+**Processor**
+
+`CsvTaskProcessor` validates each record and determines whether it should be created, updated, or filtered.
+
+- New records are prepared for insertion.
+- Existing records with changed values are prepared for updating.
+- Unchanged records are filtered by returning `null`.
+- Invalid records produce exceptions that can be skipped by the Batch Step.
+
+**Writer**
+
+The writer persists the processed entities through the existing `TaskRepository`.
+
+The Step uses configurable chunk sizes and skip limits, allowing valid records to be processed even when individual CSV rows contain errors.
+
+### 4. Error Handling and Skip Logging
+
+Spring Batch is configured with fault-tolerant processing.
+
+Invalid rows are skipped up to the configured limit, while valid records continue to be processed.
+
+Each skipped row is recorded with its CSV line number and the reason for rejection.
+
+Skipped records are also stored in PostgreSQL and exposed through:
+
+`GET /api/admin/imports/runs/{importRunId}/skips`
+
+The demonstration CSV contains five records. The first successful import produced:
+
+| Metric       |     Value |
+| ------------ | --------: |
+| Read         |         5 |
+| Written      |         3 |
+| Filtered     |         0 |
+| Skipped      |         2 |
+| Final status | COMPLETED |
+
+The skipped records demonstrated validation of an invalid task title and an invalid boolean value.
+
+### 5. Import Identity and Auditing
+
+CSV imports use a dedicated identity in the following format:
+
+`batch-import:<filename>`
+
+For example:
+
+`batch-import:tasks-demo.csv`
+
+This identity is recorded in the entity audit fields instead of attributing imported changes to the administrator who started the job.
+
+When a record is modified by a subsequent import, the `updatedBy` field identifies the corresponding import file.
+
+Manual verification confirmed that a task created by `tasks-demo.csv` and later modified by `tasks-update.csv` preserves both identities correctly.
+
+### 6. REST API and Execution Monitoring
+
+The import process is started through an ADMIN-protected REST endpoint:
+
+`POST /api/admin/imports?file=tasks-demo.csv`
+
+A successful launch returns HTTP `202 Accepted` with:
+
+- `executionId` — Spring Batch execution identifier.
+- `importRunId` — application import record identifier.
+- `statusUrl` — endpoint for monitoring execution.
+
+Execution status is available through:
+
+`GET /api/admin/imports/{executionId}`
+
+The response contains the execution status and counters:
+
+- `read`
+- `write`
+- `filter`
+- `skip`
+
+These counters allow administrators to monitor processing results without examining application logs.
+
+### 7. Duplicate Import Protection
+
+Repeated imports of an already registered CSV file are rejected with HTTP `409 Conflict`.
+
+Intentional reprocessing is supported using:
+
+`POST /api/admin/imports?file=tasks-demo.csv&force=true`
+
+The forced import creates a new execution while preserving the existing task records.
+
+For an unchanged CSV file, the repeated import produced:
+
+| Metric       |     Value |
+| ------------ | --------: |
+| Read         |         5 |
+| Written      |         0 |
+| Filtered     |         3 |
+| Skipped      |         2 |
+| Final status | COMPLETED |
+
+This demonstrates that unchanged records are filtered rather than duplicated.
+
+A second demonstration file, `tasks-update.csv`, was used to verify updating existing tasks, creating new tasks, and filtering unchanged records.
+
+### 8. File Security
+
+Import filenames are validated to prevent directory traversal.
+
+Only files within the configured import directory may be selected.
+
+Attempts to use unsafe filenames, such as `../secret.csv`, are rejected with HTTP `400 Bad Request`.
+
+All import endpoints are restricted to users with administrative privileges.
+
+### 9. Database Migrations
+
+The database structure is managed through Liquibase.
+
+The Lab 11 migrations introduce:
+
+- Audit fields for the existing Task entity.
+- Import execution and skipped-row tables.
+- Hibernate Envers revision and audit tables.
+- Spring Batch job metadata tables.
+- Required Spring Batch PostgreSQL sequences.
+
+The migrations are registered in the main Liquibase changelog.
+
+The database schema is created and updated through migrations rather than automatic Hibernate or Spring Batch schema initialization.
+
+### 10. Running and Testing
+
+Start the existing infrastructure:
+
+`docker compose up -d`
+
+Configure the existing Keycloak client secret and CSV import directory:
+
+`export KEYCLOAK_CLIENT_SECRET=<your-secret>`
+
+`export LAB11_IMPORT_DIR="$PWD/imports/lab11"`
+
+Start Task Service:
+
+`mvn -pl task-service spring-boot:run`
+
+Use an administrator Bearer Token to access the auditing and import endpoints.
+
+**Automated Testing**
+
+Two new test classes were added:
+
+| Test class               | Tests | Coverage                                                 |
+| ------------------------ | ----: | -------------------------------------------------------- |
+| `Lab11AuditIdentityTest` |     3 | Security context, missing user identity, import identity |
+| `CsvTaskProcessorTest`   |     5 | CSV validation, creation, updating, and filtering        |
+| **Total**                | **8** |                                                          |
+
+All eight new tests passed:
+
+**Tests run: 8, Failures: 0, Errors: 0, Skipped: 0**
+
+The complete multi-module project was also verified with:
+
+`mvn clean verify`
+
+**Result: BUILD SUCCESS**
+
+### 11. Verification Screenshots
+
+| #   | Description                                                         | Screenshot                          |
+| --- | ------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Successful multi-module Maven build                                 | [1.png](screenshots/lab-11/1.png)   |
+| 2   | Spring Data auditing fields, configuration, and identity resolution | [2.png](screenshots/lab-11/2.png)   |
+| 3   | Audit timestamps and creator identity in PostgreSQL                 | [3.png](screenshots/lab-11/3.png)   |
+| 4   | Hibernate Envers revision history through ADMIN API                 | [4.png](screenshots/lab-11/4.png)   |
+| 5   | Spring Batch reader, processor, writer, and chunk configuration     | [5.png](screenshots/lab-11/5.png)   |
+| 6   | CSV import accepted with HTTP 202 and execution identifiers         | [6.png](screenshots/lab-11/6.png)   |
+| 7   | Completed import with read, write, filter, and skip counters        | [7.png](screenshots/lab-11/7.png)   |
+| 8   | Skipped CSV rows with line numbers and validation reasons           | [8.png](screenshots/lab-11/8.png)   |
+| 9   | Duplicate import rejected with HTTP 409                             | [9.png](screenshots/lab-11/9.png)   |
+| 10  | Forced reimport filtering unchanged records                         | [10.png](screenshots/lab-11/10.png) |
+| 11  | Updated and newly imported tasks in PostgreSQL                      | [11.png](screenshots/lab-11/11.png) |
+| 12  | Audit identities of CSV imports                                     | [12.png](screenshots/lab-11/12.png) |
+| 13  | Path traversal attempt rejected with HTTP 400                       | [13.png](screenshots/lab-11/13.png) |
+| 14  | Spring Batch metadata and Envers audit tables in PostgreSQL         | [14.png](screenshots/lab-11/14.png) |
+| 15  | Eight successful automated tests                                    | [15.png](screenshots/lab-11/15.png) |
+
+### Result
+
+Laboratory 11 successfully introduces automatic entity auditing, revision history, and fault-tolerant CSV processing.
+
+Spring Data Auditing records the identity and timestamp of entity changes. Hibernate Envers maintains historical versions that administrators can inspect through REST endpoints.
+
+Spring Batch supports chunk-oriented CSV imports with validation, skipping invalid rows, filtering unchanged records, and tracking execution statistics.
+
+Duplicate import prevention, dedicated import identities, filename validation, and Liquibase migrations provide additional consistency, security, and traceability.
+
+**All implemented mandatory features were verified through manual scenarios and automated tests.**
 
 ## Notes
 

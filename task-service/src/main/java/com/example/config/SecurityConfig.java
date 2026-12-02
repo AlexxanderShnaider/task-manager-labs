@@ -42,6 +42,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/error").permitAll()
+                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/tasks/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/interservice/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/tasks/**").hasAuthority("ROLE_ADMIN")

@@ -1,0 +1,4 @@
+externalKey,title,description,completed
+LAB11-101,First imported task updated,Changed by CSV import,true
+LAB11-102,Second imported task,Created from CSV,true
+LAB11-105,New task added on update run,Another imported task,false

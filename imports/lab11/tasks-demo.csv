@@ -1,0 +1,6 @@
+externalKey,title,description,completed
+LAB11-101,First imported task,Created from CSV,false
+LAB11-102,Second imported task,Created from CSV,true
+LAB11-BAD,,Invalid title,false
+LAB11-103,Invalid flag,This row is skipped,maybe
+LAB11-104,Third imported task,Valid row,false
