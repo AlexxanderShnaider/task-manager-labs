@@ -17,6 +17,7 @@ A Spring Boot task management application developed as part of a series of labor
 | 9   | Interservice Communication — HTTP and gRPC                                 | [lab-09](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-09) |
 | 10  | Resilience — Retry, Circuit Breaker, Idempotency-Key, ShedLock             | [lab-10](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-10) |
 | 11  | Auditing — Spring Data Auditing, Hibernate Envers, Spring Batch CSV Import | [lab-11](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-11) |
+| 12  | Reporting — FreeMarker, OpenHTMLtoPDF, CSV Export                          | [lab-12](https://github.com/AlexxanderShnaider/task-manager-labs/tree/lab-12) |
 
 Each Git tag represents the project state after completing the corresponding laboratory assignment.
 
@@ -1935,6 +1936,305 @@ Spring Batch supports chunk-oriented CSV imports with validation, skipping inval
 Duplicate import prevention, dedicated import identities, filename validation, and Liquibase migrations provide additional consistency, security, and traceability.
 
 **All implemented mandatory features were verified through manual scenarios and automated tests.**
+
+---
+
+## Lab 12 — Reporting
+
+### Overview
+
+Laboratory 12 introduces PDF document generation, administrative reporting, streaming CSV export, and persistent document storage.
+
+The implementation uses:
+
+- **FreeMarker** — HTML document generation using templates and print DTOs.
+- **OpenHTMLtoPDF** — rendering HTML and CSS into PDF documents.
+- **DejaVu Sans** — embedded font with Cyrillic support.
+- **Spring JDBC** — database queries and persistent PDF storage.
+- **StreamingResponseBody** — streaming CSV responses.
+
+All reporting functionality is implemented in Task Service.
+
+### 1. PDF Document Generation
+
+The following PDF documents are supported:
+
+| Document                       | Template           | Description                                     |
+| ------------------------------ | ------------------ | ----------------------------------------------- |
+| Task Details                   | `task.ftl`         | Detailed information about an individual task   |
+| Task Report                    | `admin.ftl`        | Administrative report containing multiple tasks |
+| Task Registration Confirmation | `confirmation.ftl` | Persistent confirmation of task registration    |
+
+Document generation consists of the following stages:
+
+1. Retrieve task data from PostgreSQL.
+2. Convert the data into dedicated print DTOs.
+3. Calculate dates, statuses, and totals in Java.
+4. Process the FreeMarker template.
+5. Render the resulting HTML into PDF.
+6. Return the generated document to the client.
+
+The templates receive `ReportDocument` and `TaskPrintRow` objects instead of JPA entities.
+
+Shared CSS styles are stored in `styles.ftl` and included in document templates using the FreeMarker `#include` directive.
+
+Dates are formatted in Java using the configured time zone. Since tasks do not contain monetary values, report summaries contain the total number of tasks and the numbers of completed and pending tasks.
+
+### 2. Reporting Components
+
+| Component               | Responsibility                                            |
+| ----------------------- | --------------------------------------------------------- |
+| `TaskPrintRow`          | Print DTO containing task information                     |
+| `ReportDocument`        | Document metadata, rows, and calculated totals            |
+| `Lab12ReportRepository` | Database queries and persistent PDF storage               |
+| `Lab12PdfRenderer`      | FreeMarker processing, font validation, and PDF rendering |
+| `Lab12ReportService`    | Report generation, CSV export, and document reuse         |
+| `Lab12ReportController` | REST endpoints and HTTP responses                         |
+| `Lab12ReportException`  | Reporting error representation                            |
+
+### 3. Font Support and Validation
+
+DejaVu Sans is embedded into generated PDF documents to support both Latin and Cyrillic characters.
+
+The font is stored at:
+
+`task-service/src/main/resources/reports/fonts/DejaVuSans.ttf`
+
+During application startup, the renderer verifies that the font exists, can be loaded, and supports Ukrainian characters.
+
+If the font is missing, invalid, or does not support the required characters, application startup fails with a descriptive error.
+
+Cyrillic support was verified through PDF generation using task descriptions containing Ukrainian characters.
+
+### 4. Administrative PDF Report
+
+The administrative report displays task records in a paginated table.
+
+The document supports:
+
+- Repeated table headers on subsequent pages.
+- Page numbers and total page count.
+- Task statuses and creation timestamps.
+- Calculated summary values.
+- A configurable maximum number of records.
+
+The default PDF limit is 200 tasks.
+
+The repository retrieves at most the configured limit plus one record to determine whether the report exceeds the allowed size.
+
+If the limit is exceeded, document generation is rejected with HTTP `422 Unprocessable Entity`.
+
+Example response:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "PDF report exceeds the configured limit of 2 tasks; use CSV export",
+  "instance": "/api/admin/reports/tasks/pdf"
+}
+```
+
+Concurrent PDF generation is limited using a semaphore. If all rendering slots are occupied, the application returns HTTP `503 Service Unavailable`.
+
+### 5. Streaming CSV Export
+
+The administrative CSV endpoint supports exporting task records without loading the entire dataset into application memory.
+
+The implementation uses `StreamingResponseBody` and retrieves records from PostgreSQL in configurable pages ordered by task ID.
+
+The exported columns are:
+
+```text
+id,title,description,status,created_at,updated_at
+```
+
+The CSV implementation supports:
+
+- UTF-8 encoding with a byte order mark.
+- Incremental database queries.
+- Incremental response writing.
+- Escaping quotes and special characters.
+- Protection against spreadsheet formula injection.
+
+CSV export remains available when the administrative PDF record limit is exceeded.
+
+### 6. Persistent PDF Documents and Idempotency
+
+Task Registration Confirmation is generated once per task and stored in PostgreSQL.
+
+The implementation uses the `lab12_saved_reports` table, created through a Liquibase migration.
+
+The table stores:
+
+- Task identifier.
+- Generated PDF binary content.
+- Document creation timestamp.
+
+The confirmation operation is transactional.
+
+A database row lock prevents concurrent requests for the same task from generating duplicate documents.
+
+The first successful request generates and stores the PDF. Subsequent requests return the previously stored binary content without invoking the PDF renderer again.
+
+The response header identifies the operation result:
+
+| Header            | Value       | Description                             |
+| ----------------- | ----------- | --------------------------------------- |
+| `X-Report-Status` | `GENERATED` | A new document was generated and stored |
+| `X-Report-Status` | `REUSED`    | An existing document was returned       |
+
+Because the document is stored in PostgreSQL rather than application memory, it remains available after an application restart.
+
+During manual verification, task `111` was used to demonstrate document generation and subsequent reuse after restarting Task Service.
+
+Both responses returned the same filename and content length of 12822 bytes.
+
+### 7. Error Handling
+
+PDF generation is completed before the document is returned to the client.
+
+If template processing or PDF rendering fails, the application returns an HTTP error response instead of an incomplete PDF document.
+
+| Scenario                          | HTTP Status               |
+| --------------------------------- | ------------------------- |
+| Task does not exist               | 404 Not Found             |
+| Administrative PDF limit exceeded | 422 Unprocessable Entity  |
+| Template processing failed        | 500 Internal Server Error |
+| PDF rendering failed              | 500 Internal Server Error |
+| PDF generator is busy             | 503 Service Unavailable   |
+
+Template and rendering errors are returned using the `application/problem+json` content type.
+
+Failed confirmation generation does not create a persistent PDF record.
+
+### 8. REST API
+
+| Method | Endpoint                               | Response                    |
+| ------ | -------------------------------------- | --------------------------- |
+| GET    | `/api/reports/tasks/{id}/pdf`          | Task Details PDF            |
+| GET    | `/api/admin/reports/tasks/pdf`         | Administrative PDF          |
+| GET    | `/api/admin/reports/tasks/csv`         | Streaming CSV               |
+| POST   | `/api/reports/tasks/{id}/confirmation` | Persistent confirmation PDF |
+
+Administrative reporting endpoints use the existing administrator access restrictions.
+
+Prepared HTTP requests are available in [requests/lab12.http](requests/lab12.http).
+
+### 9. Configuration and Running
+
+Reporting configuration is stored in:
+
+`task-service/src/main/resources/application.yml`
+
+| Environment Variable    | Default Value                            | Description                                 |
+| ----------------------- | ---------------------------------------- | ------------------------------------------- |
+| `LAB12_ZONE`            | `Europe/Kyiv`                            | Report time zone                            |
+| `LAB12_PDF_LIMIT`       | `200`                                    | Maximum administrative PDF record count     |
+| `LAB12_CSV_PAGE_SIZE`   | `250`                                    | CSV database page size                      |
+| `LAB12_PDF_CONCURRENCY` | `2`                                      | Maximum concurrent PDF rendering operations |
+| `LAB12_FONT`            | `classpath:reports/fonts/DejaVuSans.ttf` | Embedded PDF font                           |
+
+Start the infrastructure:
+
+```bash
+docker compose up -d
+```
+
+Build the Maven modules:
+
+```bash
+mvn clean install -DskipTests
+```
+
+Start Task Service using the existing Keycloak configuration:
+
+```bash
+mvn -pl task-service spring-boot:run
+```
+
+To demonstrate the administrative PDF limit:
+
+```bash
+LAB12_PDF_LIMIT=2 mvn -pl task-service spring-boot:run
+```
+
+To demonstrate startup validation with a missing font:
+
+```bash
+LAB12_FONT=classpath:reports/fonts/missing.ttf \
+mvn -pl task-service spring-boot:run
+```
+
+Scheduler Service is not required for the reporting demonstration.
+
+### 10. Automated Testing
+
+Four new test classes verify the reporting functionality.
+
+| Test Class                  |  Tests | Verification                                                                                                   |
+| --------------------------- | -----: | -------------------------------------------------------------------------------------------------------------- |
+| `Lab12PdfRendererTest`      |      4 | PDF generation, Cyrillic support, pagination, template errors, rendering errors, and font validation           |
+| `Lab12ReportServiceTest`    |      6 | Print DTOs, calculated totals, PDF limits, missing tasks, document reuse, failed generation, and CSV streaming |
+| `Lab12ReportControllerTest` |      3 | PDF attachments, HTTP error responses, and document reuse headers                                              |
+| `Lab12SavedReportTest`      |      1 | Persistent document storage and reuse across service instances                                                 |
+| **Total**                   | **14** |                                                                                                                |
+
+The tests use JUnit 5, Mockito, MockMvc, PDFBox, and PostgreSQL Testcontainers.
+
+Run the Lab 12 tests:
+
+```bash
+mvn -pl task-service -am \
+  -Dtest='Lab12*Test' \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  clean test
+```
+
+Test results:
+
+| Metric   | Result |
+| -------- | -----: |
+| Tests    |     14 |
+| Passed   |     14 |
+| Failures |      0 |
+| Errors   |      0 |
+| Skipped  |      0 |
+
+**Result: BUILD SUCCESS**
+
+### 11. Verification Screenshots
+
+| #   | Description                                                                           | Screenshot                          |
+| --- | ------------------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | All 14 reporting tests passed successfully                                            | [1.png](screenshots/lab-12/1.png)   |
+| 2   | Task Details PDF with Cyrillic characters and calculated summary                      | [2.png](screenshots/lab-12/2.png)   |
+| 3   | Six-page administrative PDF with page numbering and repeated table headers            | [3.png](screenshots/lab-12/3.png)   |
+| 4   | Successful administrative CSV export                                                  | [4.png](screenshots/lab-12/4.png)   |
+| 5   | First confirmation request with `X-Report-Status: GENERATED`                          | [5.png](screenshots/lab-12/5.png)   |
+| 6   | Task Registration Confirmation PDF                                                    | [6.png](screenshots/lab-12/6.png)   |
+| 7   | Stored confirmation returned after application restart with `X-Report-Status: REUSED` | [7.png](screenshots/lab-12/7.png)   |
+| 8   | Administrative PDF limit exceeded — HTTP 422                                          | [8.png](screenshots/lab-12/8.png)   |
+| 9   | Successful CSV export despite the administrative PDF limit                            | [9.png](screenshots/lab-12/9.png)   |
+| 10  | FreeMarker template generation failure — HTTP 500                                     | [10.png](screenshots/lab-12/10.png) |
+| 11  | Application startup failure caused by a missing PDF font                              | [11.png](screenshots/lab-12/11.png) |
+
+The template used for the error demonstration was restored after verification.
+
+### Result
+
+Laboratory 12 introduces PDF reporting, streaming CSV export, and persistent document generation into the Task Manager application.
+
+FreeMarker separates document presentation from business logic, while OpenHTMLtoPDF renders the prepared HTML into PDF documents.
+
+Dedicated print DTOs, embedded fonts, pagination, configurable limits, and controlled concurrent rendering provide consistent document generation.
+
+Persistent PDF storage ensures that repeated confirmation requests return the original document without generating a new one, including after application restarts.
+
+All 14 new automated tests passed successfully.
+
+---
 
 ## Notes
 

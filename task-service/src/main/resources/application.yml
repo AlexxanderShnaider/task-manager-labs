@@ -53,6 +53,12 @@ spring:
         jwt:
           issuer-uri: http://localhost:8081/realms/demo-realm
 app:
+  lab12:
+    zone: ${LAB12_ZONE:Europe/Kyiv}
+    pdf-limit: ${LAB12_PDF_LIMIT:200}
+    csv-page-size: ${LAB12_CSV_PAGE_SIZE:250}
+    pdf-concurrency: ${LAB12_PDF_CONCURRENCY:2}
+    font: ${LAB12_FONT:classpath:reports/fonts/DejaVuSans.ttf}
   grpc:
     server:
       enabled: ${GRPC_SERVER_ENABLED:false}

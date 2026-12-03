@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:8080
+@taskId = 1
+@token = REPLACE_WITH_KEYCLOAK_ACCESS_TOKEN
+
+###
+GET {{baseUrl}}/api/reports/tasks/{{taskId}}/pdf
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/admin/reports/tasks/pdf
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/admin/reports/tasks/csv
+Authorization: Bearer {{token}}
+
+###
+POST {{baseUrl}}/api/reports/tasks/{{taskId}}/confirmation
+Authorization: Bearer {{token}}
+
+###
+POST {{baseUrl}}/api/reports/tasks/{{taskId}}/confirmation
+Authorization: Bearer {{token}}
