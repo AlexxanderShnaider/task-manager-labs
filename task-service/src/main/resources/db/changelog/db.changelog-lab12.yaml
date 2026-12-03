@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: lab12-001-saved-reports
+      author: oleksandr
+      changes:
+        - createTable:
+            tableName: lab12_saved_reports
+            columns:
+              - column:
+                  name: task_id
+                  type: BIGINT
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: pdf_content
+                  type: BYTEA
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: lab12_saved_reports
+            baseColumnNames: task_id
+            referencedTableName: tasks
+            referencedColumnNames: id
+            constraintName: fk_lab12_report_task
+            onDelete: CASCADE
